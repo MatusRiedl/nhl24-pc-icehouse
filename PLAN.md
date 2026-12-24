@@ -25,7 +25,7 @@ The approved plan and the research are in `docs/` on the owner's PC (not in git:
 - The US game has English and French only, so the page offers only those for it.
 - Weekly ratings and the roster check on start are off until the player switches them on, and only look: nothing is written without a click.
 - Render resolution is left out: the game keeps drawing 1920x1080 whatever it is set to. The frame rate limit is in: 120 fps in a match at the right clock speed.
-- Weekly ratings are ICEHOUSE's with three changes of ours (`helper/Ratings.cs`): an age step, falls down to -8 instead of -6 and no longer slowed, calmer goalies. Tests: `docs/notes/ratings.md`.
+- Weekly ratings are ICEHOUSE's with three changes of ours (`helper/Ratings.cs`): an age step, falls down to -8 instead of -6 and not slowed for men who play, calmer goalies. Tests: `docs/notes/ratings.md`.
 - Motion (clicks, slides, slight background) comes as `mockup/motion/motion.css` and `motion.js`, on top of the approved look. Not in the launcher until the owner approves the mockup.
 - Online play is made by another developer, who joins the repository once it is public.
 - A custom roster made in the game hides roster edits: the page says so and can set it aside after a backup.

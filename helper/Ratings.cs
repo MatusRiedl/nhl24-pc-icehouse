@@ -73,8 +73,9 @@ static class Ratings
         return Math.Clamp((now * sinceNow + before * sinceBefore) / all / 1.23, 0, 1);
     }
 
-    // ---- limits: falls count as much as rises, down to 8. Further down was no more accurate and hit defensive players hardest.
-    // A man who was hurt keeps his rating: a full fall takes 25 games this season (goalies 18)
+    // ---- limits: falls are no longer slowed for men who play, and go down to 8 instead of 6. Further down was no more accurate and hit defensive players hardest.
+    // A man who was hurt keeps his rating: a full fall takes 25 games this season (goalies 18).
+    // Early in a season nobody has those yet: then two thirds of the most games anyone has played are enough
     static void SkatersLast(WeeklyResult __0, IList __1) => Again(__0, __1.Cast<object>().ToList(), n => n / (n + 6), 25, -8, 18);
 
     /// <summary>One season says little about a goalie (rank correlation with the next one: 0.16), so his rating moves about half as fast.</summary>
@@ -89,13 +90,14 @@ static class Ratings
     static void Again(WeeklyResult week, List<object> men, Func<double, double> pull, double few, double down, double up)
     {
         var got = worth; var who = role; worth = null; role = null;
-        if (got == null || got.Length != men.Count || week.Players.Count < men.Count) { if (men.Count > 0) week.Notes.Add("Ratings of " + who + " left as ICEHOUSE works them out."); return; }
+        if (got == null || men.Count == 0 || got.Length != men.Count || week.Players.Count < men.Count) { if (men.Count > 0) week.Notes.Add("Ratings of " + who + " left as ICEHOUSE works them out."); return; }
+        few = Math.Min(few, .65 * men.Max(l => Games(l, "Now")));
         for (int i = 0; i < men.Count; i++)
         {
             var p = week.Players[week.Players.Count - men.Count + i]; var start = (Dictionary<string, double>)Field(men[i], "Base");
             if (p.NhlId != Api(men[i]).Id) throw new InvalidOperationException("The ratings are in another order than the players.");
             double ovr = start["skill_overall"], games = Games(men[i], "Now"), n = games + .3 * Games(men[i], "Before") + (who == "G" ? (double)Field(men[i], "AhlGames") : 0);
-            int target = (int)Math.Round(ovr + Math.Clamp(pull(n) * (got[i] < ovr ? Math.Min(1, games / few) : 1) * (got[i] - ovr), down, up));
+            int target = (int)Math.Round(ovr + Math.Clamp(pull(n) * (got[i] < ovr && few >= 1 ? Math.Min(1, games / few) : 1) * (got[i] - ovr), down, up));
             var now = p.Set.Where(x => start.ContainsKey(x.Key) && x.Key.StartsWith("c_") && x.Key != "c_overall").ToDictionary(x => x.Key, x => (double)x.Value);
             if (p.Overall != target) Fill(p, (Dictionary<string, double>)shift.Invoke(null, new object[] { now, now, who, target, new HashSet<string> { "c_faceoffs" }, 14.0 }));
             p.Model = p.Overall;
