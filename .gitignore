@@ -1,0 +1,29 @@
+# Never in git: game files, saves, logs, other people's programs
+*.pkg
+*.PKG
+/game*/
+/run/
+/nhl.24*/
+/IceHouseLauncher*/
+engines/
+backups/
+logs/
+savedata/
+eboot.bin
+icehouse.json
+oo2core*.dll
+NHL27Kit*.dll
+*.log
+
+.venv/
+build/
+dist/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.spec
+.claude/
+
+# Working notes with paths of one PC
+/docs/notes/
+/docs/plans/

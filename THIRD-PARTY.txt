@@ -1,0 +1,13 @@
+ICEHOUSE uses these. Each keeps its own licence.
+
+In this repository and in the exe
+  Titillium Web (fonts)      SIL Open Font License 1.1, see icehouse/web/fonts/OFL.txt
+In the exe
+  Python                     PSF License
+  pywebview                  BSD 3-Clause
+  PyInstaller (bootloader)   GPL 2.0 with an exception for the programs it packs
+Downloaded by the launcher from its own page, never part of this repository
+  nhl24pc by HajDEO          GPL 2.0, built on shadPS4. Source: https://github.com/HajDEO/nhl24pc
+                             ICEHOUSE starts it as a separate program.
+
+The rosters, lines and ratings tools are by ICEHOUSE and used with their approval.

@@ -1,0 +1,145 @@
+import json
+import os
+import shutil
+
+import pytest
+
+from conftest import wait
+from icehouse import config, engines, saves
+
+
+def engine_at(folder, fake_exe, name, user=True):
+    os.makedirs(os.path.join(folder, "user") if user else folder)
+    return shutil.copy(fake_exe, os.path.join(folder, name))
+
+
+def how(exe, ms, code):
+    with open(os.path.join(os.path.dirname(exe), "how.txt"), "w") as f:
+        f.write(f"{ms} {code}")
+
+
+def ran(exe):
+    return open(os.path.join(os.path.dirname(exe), "ran.txt")).read().split("\n")
+
+
+def put_save(user, text, title="CUSA37933"):
+    d = os.path.join(user, "home", "1000", "savedata", title, "slot")
+    os.makedirs(d, exist_ok=True)
+    with open(os.path.join(d, "data"), "w") as f:
+        f.write(text)
+    return os.path.join(d, "data")
+
+
+def test_play_close_and_crash(ready, root):
+    exe = engines.main_exe(root)
+    save = put_save(os.path.join(os.path.dirname(exe), "user"), "one")
+    how(exe, 1500, 0)
+    assert ready.play() == {}
+    s = ready.state()
+    assert s["running"] and s["mine"] and len(s["backups"]) == 1
+    for answer in (ready.play(), ready.set_engine("fsr", False), ready.restore(s["backups"][0]), ready.get_engine(),
+                   ready.pick_engine("nhl24pc"), ready.backup_now()):                        # nothing is written while it runs
+        assert "running" in answer["error"]
+    wait(lambda: ready.state()["last_run"])
+    folder = os.path.dirname(exe)
+    assert ran(exe) == ["--game", os.path.join(root, "game", "eboot.bin"), "--patch",
+                        os.path.join(folder, "user", "patches", "nhl24.xml"), f"cwd={folder}", "drain="]
+    assert ready.state()["last_run"]["code"] == 0 and open(save).read() == "one"
+    how(exe, 0, 3)
+    ready.set_pref("stable", True)
+    wait(lambda: not ready.state()["running"])
+    assert ready.play() == {}
+    wait(lambda: ready.state()["last_run"]["code"] == 3)
+    assert ran(exe)[-1] == "drain=1"
+    assert not os.path.exists(os.environ["APPDATA"])
+
+
+def test_the_players_own_engines(ready, root, fake_exe, tmp_path):
+    ice = engine_at(str(tmp_path / "ice"), fake_exe, "nhl24_new.exe")
+    shad = engine_at(str(tmp_path / "shad"), fake_exe, "shadPS4.exe", user=False)
+    engines.add(root, os.path.dirname(ice))
+    assert ready.state()["engine"]["kind"] == "icehouse" and ready.play() == {}
+    wait(lambda: ready.state()["last_run"])
+    assert ran(ice)[:2] == ["--game", os.path.join(root, "game", "eboot.bin")] and "--patch" not in ran(ice)
+    engines.add(root, shad)
+    s = ready.state()
+    assert s["engine"]["kind"] == "shadps4" and s["engine"]["shared"] and "stable" in s["engine"]["lacks"]
+    assert len(s["engines"]) == 3 and s["engine"]["settings"] is None
+    assert "engine itself" in ready.set_engine("fsr", False)["error"] and not os.path.exists(os.environ["APPDATA"])
+    wait(lambda: not ready.state()["running"])
+    assert "shadPS4" in ready.play()["ask"] and not os.path.exists(os.path.join(tmp_path, "shad", "ran.txt"))
+    assert ready.play(True) == {}
+    wait(lambda: os.path.exists(os.path.join(tmp_path, "shad", "ran.txt")))
+    wait(lambda: not ready.state()["running"])
+    ready.forget_engine()
+    assert ready.state()["engine"]["id"] == "nhl24pc" and os.path.isfile(shad)
+    with pytest.raises(ValueError):
+        engines.add(root, root)
+
+
+def test_restore_keeps_a_way_back(ready, root):
+    engine = engines.chosen(root)
+    user = engines.user_dir(engine)
+    save, other = put_save(user, "old"), put_save(user, "nhl19", "CUSA11111")
+    assert ready.backup_now() == {}
+    first = ready.state()["backups"][0]
+    put_save(user, "new")
+    put_save(user, "nhl19 later", "CUSA11111")
+    assert ready.restore(first) == {}
+    assert open(save).read() == "old" and open(other).read() == "nhl19 later"
+    undo = next(n for n in ready.state()["backups"] if "before restore" in n)
+    assert ready.restore(undo) == {} and open(save).read() == "new"
+    assert "not there" in ready.restore("../x.zip")["error"]
+    assert not [n for n in os.listdir(user) if n.startswith(".")]
+
+
+def test_restore_that_fails_leaves_the_saves(ready, root, monkeypatch):
+    engine = engines.chosen(root)
+    user = engines.user_dir(engine)
+    save = put_save(user, "old")
+    mine = os.path.join(user, "home", "1000", "savedata", "CUSA37933.old")
+    os.makedirs(mine)
+    ready.backup_now()
+    first = ready.state()["backups"][0]
+    put_save(user, "new")
+    real = os.replace
+
+    def held(a, b):
+        if b.endswith("CUSA37933") and not a.endswith(".now"):
+            raise PermissionError(13, "in use")
+        return real(a, b)
+    monkeypatch.setattr(saves.os, "replace", held)
+    assert "error" in ready.restore(first)
+    monkeypatch.undo()
+    assert open(save).read() == "new" and os.path.isdir(mine)
+
+
+def test_only_the_newest_backups_stay(root, tmp_path, monkeypatch):
+    engine = {"kind": "nhl24pc", "exe": str(tmp_path / "e" / "nhl24.exe")}
+    user = str(tmp_path / "e" / "user")
+    put_save(user, "x")
+    for i in range(saves.KEEP + 3):
+        monkeypatch.setattr(saves.time, "strftime", lambda f, i=i: f"2026-01-01 00.00.{i:02d}")
+        saves.backup(root, engine, user)
+    names = saves.listing(root, engine)
+    assert len(names) == saves.KEEP and names[0].endswith("12.zip")
+
+
+def test_settings_keep_unknown_keys(ready, root):
+    path = os.path.join(engines.main_folder(root), "user", "config.json")
+    for name, value in (("display", "borderless"), ("size", "1440p"), ("sharpen", 70), ("vsync", True), ("language", "cs"),
+                        ("fsr", False), ("one_player", True)):
+        assert ready.set_engine(name, value) == {}
+        assert ready.state()["engine"]["settings"][name] == value
+    data = json.load(open(path, encoding="utf-8"))
+    assert data["Odd"] == {"keep": 1} and data["GPU"]["rcas_attenuation"] == 300 and data["Input"]["merge_controllers"] is True
+    assert "fsr_enabled" in open(path + ".before-icehouse", encoding="utf-8-sig").read()
+    assert "error" in ready.set_engine("evil", True) and "error" in ready.set_engine("size", "8K")
+    with open(path, "w") as f:
+        f.write("{broken")
+    assert "error" in ready.set_engine("fsr", True) and open(path).read() == "{broken"
+
+
+def test_settings_defaults(tmp_path):
+    s = config.read_engine(str(tmp_path / "none.json"))
+    assert s["display"] == "window" and s["fsr"] and s["language"] == "en" and s["sharpen"] == 75

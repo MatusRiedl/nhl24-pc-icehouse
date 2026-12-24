@@ -1,0 +1,333 @@
+"""What the page can ask for. Every public method here is callable from the page and returns plain JSON values.
+
+Answers to a click are {} when it worked, {"error": text} or {"ask": text} (call again with yes=True)."""
+import functools
+import os
+import threading
+import urllib.error
+
+from . import __version__, config, download, engines, home, install, launch, pc, saves
+
+RUNNING = "NHL 24 is running. Close it first."
+BUSY = "Something is still being installed."
+WATCH_S = 5                          # how often to look for a missing update in the player's PKG folder
+
+
+def _said(e):
+    """An exception as a sentence for the player."""
+    if isinstance(e, (install.Problem, ValueError)) and str(e):
+        return str(e)
+    if isinstance(e, urllib.error.HTTPError):
+        return f"GitHub answered with error {e.code}. Try again later."
+    if isinstance(e, (urllib.error.URLError, ConnectionError, TimeoutError)):
+        return "No connection to GitHub. Check your internet and try again."
+    if isinstance(e, OSError):
+        return f"Windows did not allow it: {e.strerror or e}" + (f" ({e.filename})" if e.filename else "")
+    return f"Something went wrong: {e or type(e).__name__}"
+
+
+def _answer(fn):
+    """A click never throws into the page."""
+    @functools.wraps(fn)
+    def wrapped(*args, **kwargs):
+        try:
+            return fn(*args, **kwargs) or {}
+        except Exception as e:
+            return {"error": _said(e)}
+    return wrapped
+
+
+class Api:
+    def __init__(self, root=None):
+        self._root = root or home()
+        self._window = None
+        self._game = launch.Game(self._root, self._ended)
+        self._lock = threading.RLock()
+        self._job = None                 # {"kind", "text", "done", "total"} while one runs
+        self._cancel = threading.Event()
+        self._process = None             # nhl24pc unpacking a PKG
+        self._problem = None             # why the last job stopped
+        self._newest = None              # nhl24pc's newest release
+        self._pc = {}
+        self._closed = threading.Event()
+        self._tried = None               # the PKGs that the last install of this session saw
+
+    # ---- start and end (not for the page: pywebview leaves names with _ alone)
+    def _startup(self):
+        os.makedirs(self._root, exist_ok=True)
+        threading.Thread(target=self._look, daemon=True).start()
+        threading.Thread(target=self._watch, daemon=True).start()
+
+    def _finish(self):
+        self._closed.set()
+        self._stop_job()
+
+    def _look(self):
+        self._pc = pc.read()
+        try:
+            self._newest = download.latest()
+        except Exception:                # offline: Play never waits for this
+            pass
+
+    def _game_dir(self):
+        return config.load(self._root).get("game") or os.path.join(self._root, "game")
+
+    def _eboot(self):
+        return os.path.join(self._game_dir(), "eboot.bin")
+
+    def _running(self):
+        return self._game.mine() or self._game.other()
+
+    def _free(self):
+        """Raise unless the game is closed and no job runs: from here on something is written."""
+        if self._running():
+            raise ValueError(RUNNING)
+        if self._job:
+            raise ValueError(BUSY)
+
+    # ---- the page's picture of everything
+    def state(self):
+        prefs = config.load(self._root)
+        engine = engines.chosen(self._root)
+        user = engines.user_dir(engine)
+        settings = engines.config_file(engine)
+        game = self._game_dir()
+        have = install.installed(game)
+        mine = self._game.mine()
+        backups = saves.listing(self._root, engine)
+        main = engines.listing(self._root)[0]
+        newest = self._newest
+        return {
+            "version": __version__, "game": have, "game_dir": game, "pkgs": prefs.get("pkgs"),
+            "waiting": bool(have and not have["ready"] and prefs.get("pkgs") and not self._job),
+            "engine": {**engine, "settings": config.read_engine(settings) if settings else None,
+                       "user": user, "shared": engine["installed"] and not engines.beside(engine)},
+            "engines": engines.listing(self._root), "main_installed": main["installed"], "main_version": main["version"],
+            "newest": newest and newest["version"],
+            "engine_update": bool(newest and main["installed"] and main["version"] != newest["version"]),
+            "job": self._job, "problem": self._problem,
+            "running": mine or self._game.other(), "mine": mine, "elapsed": self._game.elapsed(),
+            "last_run": prefs.get("last_run"), "played": prefs.get("played") or 0,
+            "backup": bool(prefs["backup"]), "hide": bool(prefs["hide"]), "stable": bool(prefs["stable"]),
+            "backups": backups,
+            "pc": {**self._pc, "free": pc.free_gb(game)}}
+
+    # ---- jobs: one at a time, on a thread
+    def _start_job(self, kind, text, work):
+        with self._lock:
+            self._free()
+            self._cancel.clear()
+            self._problem = None
+            self._job = {"kind": kind, "text": text, "done": 0, "total": 0}
+
+        def run():
+            try:
+                work()
+            except download.Cancelled:
+                pass
+            except Exception as e:
+                self._problem = _said(e)
+            finally:
+                self._process = None
+                self._job = None
+        threading.Thread(target=run, daemon=True).start()
+
+    def _say(self, text, done, total):
+        self._job = {**(self._job or {}), "text": text, "done": done, "total": total}
+
+    def _stop_job(self):
+        self._cancel.set()
+        process = self._process
+        if process is not None and process.poll() is None:
+            process.kill()
+
+    def _set_process(self, process):
+        self._process = process
+        if self._cancel.is_set():
+            process.kill()
+
+    def _get_engine(self):
+        """Download the newest nhl24pc, check it and put it in place."""
+        self._say("Getting the game engine, nhl24pc", 0, 0)
+        info = self._newest = download.latest()
+        text = f"Downloading nhl24pc v{info['version']}"
+        path = download.fetch(os.path.join(self._root, "engines", ".downloads"), info,
+                              lambda done, total: self._say(text, done, total), self._cancel)
+        self._say(f"Installing nhl24pc v{info['version']}", 0, 0)
+        engines.install(self._root, path, info["version"])
+        os.remove(path)
+
+    @staticmethod
+    def _seen(folder):
+        return [(p, os.path.getsize(p)) for p in install.find_pkgs(folder)]
+
+    def _install(self, folder):
+        self._tried = self._seen(folder)
+        exe = engines.main_exe(self._root)
+        if not os.path.isfile(exe):
+            self._say("Looking for PKGs in your folder", 0, 0)
+            if not install.find_pkgs(folder):
+                raise install.Problem("No PKG in this folder. It needs the base game and the 1.60 update.")
+            self._get_engine()
+        install.run(exe, folder, self._game_dir(), self._say, self._cancel, self._set_process)
+
+    def _watch(self):
+        """The base game is in but the 1.60 update is not: look in the PKG folder, and go on when a new PKG is complete
+        (its size stays the same between two looks). After a start it looks once: the PKG may have come in the meantime."""
+        before = None
+        while not self._closed.wait(WATCH_S):
+            try:
+                prefs = config.load(self._root)
+                have = install.installed(self._game_dir())
+                if not prefs.get("pkgs") or not have or have["ready"] or self._job or self._running():
+                    before = None
+                    continue
+                now = self._seen(prefs["pkgs"])
+                if now == before and now != self._tried:
+                    self._start_job("install", "Looking for the update", lambda: self._install(prefs["pkgs"]))
+                before = now
+            except (OSError, ValueError):
+                continue
+
+    # ---- setting up
+    def _pick(self, exe=False):
+        import webview
+        kind = webview.FileDialog.OPEN if exe else webview.FileDialog.FOLDER
+        args = {"file_types": ("Programs (*.exe)",)} if exe else {}
+        found = self._window.create_file_dialog(kind, **args)
+        return os.path.abspath(found[0]) if found else None
+
+    @_answer
+    def choose_pkgs(self):
+        self._free()
+        folder = self._pick()
+        if folder:
+            config.update(self._root, pkgs=folder)
+            return self.install()
+
+    @_answer
+    def install(self):
+        folder = config.load(self._root).get("pkgs")
+        if not folder or not os.path.isdir(folder):
+            raise ValueError("Your PKG folder is not there any more. Choose it again.")
+        self._start_job("install", "Looking for NHL 24 in your folder", lambda: self._install(folder))
+
+    @_answer
+    def cancel(self):
+        self._stop_job()
+
+    @_answer
+    def choose_game(self):
+        self._free()
+        folder = self._pick()
+        if not folder:
+            return
+        for path in (folder, os.path.join(folder, "game")):
+            if install.installed(path):
+                config.update(self._root, game=None if os.path.normcase(path) == os.path.normcase(
+                    os.path.join(self._root, "game")) else path)
+                self._problem = None
+                return
+        raise ValueError("There is no unpacked NHL 24 in that folder (no eboot.bin).")
+
+    # ---- engines
+    @_answer
+    def get_engine(self):
+        self._start_job("engine", "Getting the game engine, nhl24pc", self._get_engine)
+
+    @_answer
+    def check_engine(self):
+        self._newest = download.latest()
+
+    @_answer
+    def add_engine(self, exe=False):
+        self._free()
+        path = self._pick(exe)
+        if path:
+            engines.add(self._root, path)
+
+    @_answer
+    def pick_engine(self, engine):
+        self._free()
+        if engine not in [e["id"] for e in engines.listing(self._root)]:
+            raise ValueError("That engine is not on the list.")
+        config.update(self._root, engine=engine)
+
+    @_answer
+    def forget_engine(self):
+        """Take the chosen engine off the list. Its folder stays as it is."""
+        self._free()
+        gone = engines.chosen(self._root)
+        if gone["own"]:
+            left = [e for e in config.load(self._root).get("engines") or [] if e.get("exe") != gone["exe"]]
+            config.update(self._root, engines=left, engine=None)
+
+    # ---- playing
+    @_answer
+    def play(self, yes=False):
+        with self._lock:
+            self._free()
+            engine = engines.chosen(self._root)
+            have = install.installed(self._game_dir())
+            if not have or not have["ready"]:
+                raise ValueError("NHL 24 1.60 is not installed yet.")
+            if not engine["installed"]:
+                raise ValueError(f"{engine['name']} is not there any more. Choose another engine.")
+            user = engines.user_dir(engine)
+            if not engine["own"]:
+                os.makedirs(user, exist_ok=True)     # without it nhl24pc uses the shared folder in AppData
+            elif not engines.beside(engine) and not yes:
+                return {"ask": f"This engine has no user folder of its own. Your saves go to {user}, which other PS4 games "
+                               "use too. Play anyway?"}
+            if config.load(self._root)["backup"]:
+                saves.backup(self._root, engine, user)
+            self._game.start(engines.command(engine, self._eboot()), engines.environment(engine, config.load(self._root)))
+        if config.load(self._root)["hide"] and self._window:
+            self._window.hide()
+
+    def _ended(self, seconds, code):
+        try:
+            launch.remember(self._root, seconds, code)
+        finally:
+            if self._window and not self._closed.is_set():
+                self._window.show()
+
+    # ---- settings and saves
+    @_answer
+    def set_pref(self, name, value):
+        if name not in config.DEFAULTS or not isinstance(value, bool):
+            raise ValueError("Unknown setting.")
+        config.update(self._root, **{name: value})
+
+    @_answer
+    def set_engine(self, name, value):
+        self._free()
+        engine = engines.chosen(self._root)
+        if not engine["installed"]:
+            raise ValueError("Install the engine first.")
+        path = engines.config_file(engine)
+        if not path or name in engine["lacks"]:
+            raise ValueError("Change this in the engine itself.")
+        config.write_engine(path, name, value)
+
+    @_answer
+    def backup_now(self):
+        self._free()
+        engine = engines.chosen(self._root)
+        if not saves.backup(self._root, engine, engines.user_dir(engine)):
+            raise ValueError("There are no NHL 24 saves with this engine yet.")
+
+    @_answer
+    def restore(self, name):
+        with self._lock:
+            self._free()
+            engine = engines.chosen(self._root)
+            saves.restore(self._root, engine, engines.user_dir(engine), name)
+
+    @_answer
+    def open(self, what):
+        path = {"log": os.path.join(self._root, "logs", launch.LOG), "game": self._game_dir(),
+                "saves": engines.user_dir(engines.chosen(self._root))}.get(what)
+        if not path or not os.path.exists(path):
+            raise ValueError("That is not there yet.")
+        os.startfile(path)
