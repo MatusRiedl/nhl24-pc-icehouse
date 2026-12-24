@@ -1,4 +1,4 @@
-// Eight corrections to ICEHOUSE's tools, made in memory: its files stay as they are.
+// Corrections to ICEHOUSE's tools, made in memory: its files stay as they are.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -52,6 +52,7 @@ static class Fixes
         harmony.Patch(update, postfix: new HarmonyMethod(typeof(Fixes).GetMethod(nameof(CallUp), Any)));
         Originals.Patch(harmony);
         Rollback.Patch(harmony);
+        Ratings.Patch(harmony);
 
         var more = (Array)(typeof(Host).GetField("More", Any) ?? throw new MissingFieldException("Host", "More")).GetValue(null);
         foreach (var field in more)

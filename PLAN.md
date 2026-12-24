@@ -25,7 +25,9 @@ The approved plan and the research are in `docs/` on the owner's PC (not in git:
 - The US game has English and French only, so the page offers only those for it.
 - Weekly ratings and the roster check on start are off until the player switches them on, and only look: nothing is written without a click.
 - Render resolution is left out: the game keeps drawing 1920x1080 whatever it is set to. The frame rate limit is in: 120 fps in a match at the right clock speed.
-- ICEHOUSE's ratings stay as they are until the owner and ICEHOUSE agree on changes. Test and ideas: `docs/notes/ratings.md`.
+- Weekly ratings are ICEHOUSE's with three changes of ours (`helper/Ratings.cs`): an age step, falls down to -8 instead of -6 and no longer slowed, calmer goalies. Tests: `docs/notes/ratings.md`.
+- Motion (clicks, slides, slight background) comes as `mockup/motion/motion.css` and `motion.js`, on top of the approved look. Not in the launcher until the owner approves the mockup.
+- Online play is made by another developer, who joins the repository once it is public.
 - A custom roster made in the game hides roster edits: the page says so and can set it aside after a backup.
 
 ## Status (2026-12-24)
@@ -54,8 +56,8 @@ Open: the licence of this repository; replacing Oodle; the European version; PKG
 launcher folders with letters outside the PC's own code page.
 
 ## Next steps
-1. Owner: decide on better ratings (age step, softer goalies, equal limits; then Puck Peak projections and a nightly ratings file).
+1. Owner: approve the motion mockup (`mockup/motion.html`, made by `mockup/motion/build.py`). Then: both files into `icehouse/web`, loaded by `index.html` and `tools/index.html`, new exe, new check of every tab.
 2. Owner: add the four files to the draft release, then make the repository public and press Publish.
 3. After that: first start from the public release on a clean PC, up to Ready to play.
-4. If wanted: live score and rink from the running game first, then step 1 of online play (sign-in).
+4. If wanted: Puck Peak's league translation for AHL, junior and European players, and one nightly ratings file from puckpeak.com.
 5. Ask ICEHOUSE for: their nhl24 build, the mod files behind their unused mod switches, what the Stats tab should show, a Discord application id. Send them the bugs we corrected (listed in `helper/Fixes.cs`, `Originals.cs` and `Rollback.cs`). Gaps: `docs/notes/icehouse-gaps.md`.

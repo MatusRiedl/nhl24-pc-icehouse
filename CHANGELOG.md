@@ -7,6 +7,7 @@ What changed in each version, for players.
 - Choose your PKG folder once: ICEHOUSE puts the game engine in place, installs NHL 24 and its 1.60 update. A zip, 7z or rar with the PKGs in it works too.
 - Play with nhl24pc, ICEHOUSE's build or a shadPS4 emulator you have.
 - ICEHOUSE's roster tools: trades, numbers, ratings, X-Factors, lines, weekly ratings and roster updates. One button puts the game's own roster back.
+- Weekly ratings that count age, let falling players fall as well as rising ones rise, and don't jump for a goalie after a few good games.
 - Trade several players between two teams at once, with their new numbers.
 - Edit the rosters in Excel and bring the file back in.
 - A check for mistakes before every save: numbers worn twice, too few goalies, teams that are too full.
