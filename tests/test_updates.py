@@ -65,10 +65,10 @@ def test_links_open_only_our_pages(launcher, monkeypatch):
 
 def test_the_launcher_updates_itself(launcher, server, tmp_path, monkeypatch):
     with zipfile.ZipFile(tmp_path / "new.zip", "w") as z:
-        z.writestr("ICEHOUSE-v9.0.0/ICEHOUSE.exe", "new")
-    own_release(server, {"ICEHOUSE-v9.0.0.zip": (tmp_path / "new.zip").read_bytes()})
+        z.writestr("NHL-24-Icehouse-v9.0.0/NHL 24 Icehouse.exe", "new")
+    own_release(server, {"NHL-24-Icehouse-v9.0.0.zip": (tmp_path / "new.zip").read_bytes()})
     assert launcher.check_engine() == {} and launcher.state()["own_update"] is None           # from source: never
-    exe = tmp_path / "app" / "ICEHOUSE.exe"
+    exe = tmp_path / "app" / "NHL 24 Icehouse.exe"
     exe.parent.mkdir()
     exe.write_text("old")
     started = []
@@ -80,11 +80,11 @@ def test_the_launcher_updates_itself(launcher, server, tmp_path, monkeypatch):
     wait(lambda: not launcher.state()["job"])
     assert exe.read_text() == "new" and (exe.parent / update.OLD).read_text() == "old" and launcher._closed.is_set()
     update.tidy(str(exe.parent), 0)
-    assert os.listdir(exe.parent) == ["ICEHOUSE.exe"]
+    assert os.listdir(exe.parent) == ["NHL 24 Icehouse.exe"]
 
 
 def test_an_update_that_cannot_start_puts_the_old_one_back(tmp_path):
-    exe, new = tmp_path / "ICEHOUSE.exe", tmp_path / update.NEW
+    exe, new = tmp_path / "NHL 24 Icehouse.exe", tmp_path / update.NEW
     exe.write_text("old")
     new.write_text("new")
 

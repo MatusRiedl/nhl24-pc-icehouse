@@ -1,3 +1,5 @@
+<img src="docs/images/icon.png" width="150" align="right" alt="NHL 24 Icehouse">
+
 # 🏒 ICEHOUSE: NHL 24 on PC
 
 **Choose the folder with your NHL 24 PKGs. ICEHOUSE installs the game, updates it to 1.60 and starts it.**
@@ -14,7 +16,7 @@ Discord: [Puck Peak](https://gg.puckpeak.com) · [Ice House](https://discord.gg/
 
 ## 🚀 Get started
 
-1. Download `ICEHOUSE-v….zip` from [Releases](https://github.com/MatusRiedl/nhl24-pc-icehouse/releases/latest), unpack it and put `ICEHOUSE.exe` in a folder of its own on a drive with about 45 GB free.
+1. Download `NHL-24-Icehouse-v….zip` from [Releases](https://github.com/MatusRiedl/nhl24-pc-icehouse/releases/latest), unpack it and put `NHL 24 Icehouse.exe` in a folder of its own on a drive with about 45 GB free.
 2. Start it and press **Choose PKG folder**. Point to the folder with your base game and 1.60 update.
 3. Wait. ICEHOUSE puts the game engine in place and installs both PKGs.
 4. Press **Play NHL 24**.
@@ -66,7 +68,7 @@ powershell -ExecutionPolicy Bypass -File packaging\build_helper.ps1
 powershell -ExecutionPolicy Bypass -File packaging\build.ps1
 ```
 
-This runs the tests and makes `dist\ICEHOUSE.exe` and the zip for players. To run from source: `python -m icehouse`. Its files then go to `run\`.
+This runs the tests and makes `dist\NHL 24 Icehouse.exe` and the zip for players. To run from source: `python -m icehouse`. Its files then go to `run\`.
 
 ## 🙏 Credits
 

@@ -109,7 +109,7 @@ def main():
 
     api = Api(folder)
     w, h, x, y = window_box(webview)
-    window = webview.create_window(f"ICEHOUSE {__version__}", os.path.join(WEB, "index.html"), js_api=api, width=w, height=h,
+    window = webview.create_window(f"NHL 24 Icehouse {__version__}", os.path.join(WEB, "index.html"), js_api=api, width=w, height=h,
                                    x=x, y=y, min_size=MIN_SIZE, background_color="#06070D")
     api._window = window
     window.events.shown += lambda: dark_title_bar(window)

@@ -54,3 +54,12 @@ html, body { background: transparent; }
 
 /* no help bar in the launcher: the dim behind a question covers the whole page */
 .modal-back, .modal-back.full { inset: 0; }
+
+/* rows keep their own height in a long list, and what is pointed at gets a full edge: the bar along the bottom ran through the text */
+.list > * { flex-shrink: 0; }
+.tab-lines .ln-row { padding-top: 5px; padding-bottom: 6px; }
+.tab-lines .ln-side .ln-row { padding-top: 5px; padding-bottom: 6px; }
+.tab-lines button.ln-row:hover:not(:disabled), .tab-lines button.ln-row:focus-visible, .tab-lines .ln-slot:hover, .tab-lines .ln-slot:focus-visible, .item:focus-visible { box-shadow: inset 0 0 0 1px var(--accent); }
+.tab-lines .ln-slot.on { box-shadow: inset 0 0 0 2px var(--accent), 0 0 14px var(--glow); }
+.tab-lines .ln-slot.hole.on { box-shadow: inset 0 0 0 2px var(--accent); }
+.ro-gear .ro-eq-opt.on { box-shadow: inset 0 0 0 2px var(--accent); }

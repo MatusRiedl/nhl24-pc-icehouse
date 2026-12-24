@@ -20,8 +20,8 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
 with open(out, "rb") as f, open(out + ".sha256", "w", encoding="ascii") as s:
     s.write(hashlib.file_digest(f, "sha256").hexdigest())
 v = tuple(int(p) for p in __version__.split(".")) + (0,)
-text = {"CompanyName": "ICEHOUSE and Puck Peak", "FileDescription": "ICEHOUSE launcher for NHL 24", "FileVersion": __version__,
-        "ProductName": "ICEHOUSE", "ProductVersion": __version__, "OriginalFilename": "ICEHOUSE.exe"}
+text = {"CompanyName": "ICEHOUSE and Puck Peak", "FileDescription": "NHL 24 Icehouse", "FileVersion": __version__,
+        "ProductName": "NHL 24 Icehouse", "ProductVersion": __version__, "OriginalFilename": "NHL 24 Icehouse.exe"}
 with open(os.path.join(os.path.dirname(out), "version.txt"), "w", encoding="utf-8") as f:
     f.write(f"VSVersionInfo(ffi=FixedFileInfo(filevers={v}, prodvers={v}), kids=[StringFileInfo([StringTable('040904B0', ["
             + ", ".join(f"StringStruct({k!r}, {t!r})" for k, t in text.items())

@@ -13,7 +13,7 @@ from . import __version__
 RELEASES = "https://api.github.com/repos/HajDEO/nhl24pc/releases/latest"
 OURS = "https://api.github.com/repos/MatusRiedl/nhl24-pc-icehouse/releases/latest"
 ASSET = re.compile(r"NHL24-PC-v([\d.]+\d)(-icehouse)?\.zip")        # -icehouse: the same source, built by us
-LAUNCHER = re.compile(r"ICEHOUSE-v([\d.]+\d)\.zip")
+LAUNCHER = re.compile(r"NHL-24-Icehouse-v([\d.]+\d)\.zip")
 MAX_BYTES = 1024 ** 3
 TIMEOUT = 20
 BLOCKED = ("Your antivirus blocked {}, so nothing was installed. The name of what it found is in its history "

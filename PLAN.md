@@ -14,9 +14,11 @@ The approved plan and the research are in `docs/` on the owner's PC (not in git:
 - ICEHOUSE's four extra graphics switches stay hidden until we have that build and know their values.
 - ICEHOUSE's own tools and page run in a .NET 8 helper (`icehouse-engine.exe`), packed in the exe and unpacked on first use. It is tied to ICEHOUSE's launcher 2026-12-24 v5: `build_helper.ps1` stops for any other version.
 - Oodle (`oo2core_9_win64.dll`) is never packed. The player points to their own ICEHOUSE folder.
-- Our releases carry two files: `ICEHOUSE-v<ver>.zip` (launcher updates) and `NHL24-PC-v<ver>-icehouse.zip` (our build of nhl24pc, preferred over HajDEO's zip).
-- Our build of the engine is inside `ICEHOUSE.exe` too, so the first set-up needs no download. Updates are still downloaded.
+- Our releases carry two files: `NHL-24-Icehouse-v<ver>.zip` (launcher updates) and `NHL24-PC-v<ver>-icehouse.zip` (our build of nhl24pc, preferred over HajDEO's zip).
+- Our build of the engine is inside `NHL 24 Icehouse.exe` too, so the first set-up needs no download. Updates are still downloaded.
 - Top left: Puck Peak's app dock (NHL Legacy, NHL 19, NHL 27) from the shared kit. Under the tabs: both Discords.
+- The program is `NHL 24 Icehouse.exe` with the owner's badge as icon; the release zip is `NHL-24-Icehouse-v<ver>.zip`. The logo in the window stays ICEHOUSE.
+- Dropdown lists are drawn in the page (`web/picker.js`): WebView2's own list window stayed invisible on the owner's PC.
 - The US game has English and French only, so the page offers only those for it.
 - A custom roster made in the game hides roster edits: the page says so and can set it aside after a backup.
 
@@ -39,10 +41,10 @@ to hosting our build (2026-12-24). It goes on our release with its licence and i
 Since our build is inside the exe, players no longer depend on that download for the first set-up. The release must not be marked pre-release: the launcher asks GitHub for the
 latest full release. The launcher never works around antivirus.
 
-Open: the licence of this repository; Ko-fi link; app icon; replacing Oodle; the European version; PKG or
+Open: the licence of this repository; Ko-fi link; replacing Oodle; the European version; PKG or
 launcher folders with letters outside the PC's own code page.
 
 ## Next steps
 1. Owner: add the three files to the draft release, then make the repository public and press Publish.
 2. After that: first start from the public release on a clean PC, up to Ready to play.
-3. Get ICEHOUSE's build and try it; send ICEHOUSE the three bugs we corrected.
+3. Ask ICEHOUSE for: their nhl24 build, the mod files behind their unused mod switches, what the Stats tab should show, a Discord application id. Send them the three bugs we corrected. Gaps: `docs/notes/icehouse-gaps.md`.

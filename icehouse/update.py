@@ -1,6 +1,6 @@
-"""A newer ICEHOUSE.exe takes the place of this one. Only on the player's click, only for the packed launcher.
+"""A newer NHL 24 Icehouse.exe takes the place of this one. Only on the player's click, only for the packed launcher.
 
-Windows lets a running exe be renamed, not deleted: the old one becomes ICEHOUSE.old.exe, the new one takes its name and
+Windows lets a running exe be renamed, not deleted: the old one becomes NHL 24 Icehouse.old.exe, the new one takes its name and
 starts, and deletes the old one. When the new one can't start, the old one goes back."""
 import os
 import shutil
@@ -9,7 +9,7 @@ import sys
 import time
 import zipfile
 
-NAME, OLD, NEW = "ICEHOUSE.exe", "ICEHOUSE.old.exe", "ICEHOUSE.new.exe"
+NAME, OLD, NEW = "NHL 24 Icehouse.exe", "NHL 24 Icehouse.old.exe", "NHL 24 Icehouse.new.exe"
 AGAIN = "ICEHOUSE_AGAIN"             # set for a launcher that this one started: it waits until this one is closed
 DETACHED = 0x00000008 | 0x00000200   # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
 
@@ -33,7 +33,7 @@ def unpack(zip_path, folder):
     with zipfile.ZipFile(zip_path) as z:
         inside = next((i for i in z.infolist() if i.filename.replace("\\", "/").split("/")[-1].lower() == NAME.lower()), None)
         if inside is None:
-            raise ValueError("The download has no ICEHOUSE.exe.")
+            raise ValueError("The download has no NHL 24 Icehouse.exe.")
         with z.open(inside) as src, open(new, "wb") as dst:
             shutil.copyfileobj(src, dst, 1024 * 1024)
     return new
