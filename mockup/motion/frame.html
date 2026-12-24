@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>NHL 24 Icehouse: motion mockup</title>
+<style>
+html, body { height: 100%; margin: 0; background: #0B0D14; color: #D5DAE3; font: 14px/1.4 'Segoe UI', sans-serif; overflow: hidden; }
+body { display: flex; flex-direction: column; }
+.bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; padding: 8px 16px; border-bottom: 1px solid #262B3A; }
+.bar b { font-weight: 600; } .bar label { display: inline-flex; align-items: center; gap: 7px; } .bar select { font: inherit; color: inherit; background: #171B27; border: 1px solid #3A4157; border-radius: 4px; padding: 4px 6px; }
+.room { position: relative; flex: 1; min-height: 0; overflow: hidden; } iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; }
+</style></head><body>
+<div class="bar"><b>Mockup, not in the launcher yet</b>
+<label>Motion <select id="on"><option value="1">On</option><option value="">Off (as today)</option></select></label>
+<label>Background <select id="bg"><option value=".6">Calm</option><option value="1" selected>Normal</option><option value="1.8">Livelier</option></select></label>
+<label>Speed <select id="slow"><option value="1">Normal</option><option value="5">Slow, to look closely</option></select></label></div>
+<div class="room"><iframe id="app" title="NHL 24 Icehouse"></iframe></div>
+<script>
+const app = document.querySelector('#app'), room = document.querySelector('.room'), q = (s) => document.querySelector(s).value;
+const send = () => app.contentWindow.postMessage({ motion: { on: !!q('#on'), slow: +q('#slow'), far: q('#bg'), bg: q('#bg') } }, '*');
+const fit = () => { const w = room.clientWidth, h = room.clientHeight, k = Math.min(1, w / 1180, h / 740), W = w / k, H = Math.min(h / k, W * .8); app.style.width = W + 'px'; app.style.height = H + 'px'; app.style.transform = `scale(${k})`; };
+addEventListener('resize', fit); fit(); app.onload = send; document.querySelectorAll('select').forEach((s) => { s.onchange = send; });
+app.srcdoc = "@SHELL@";
+</script></body></html>
