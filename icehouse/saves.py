@@ -17,6 +17,20 @@ def folders(user):
             if os.path.isdir(p)]
 
 
+def custom_rosters(user):
+    """Rosters that the player made in the game. While one is active NHL 24 shows it, not the game's own roster that the
+    launcher edits, and offline the game can't go back to its own (seen in 1.60)."""
+    return [p for d in folders(user) for p in glob.glob(os.path.join(glob.escape(d), "RosterCustom*")) if os.path.isdir(p)]
+
+
+def set_rosters_aside(root, engine, user):
+    """Take the custom rosters out of the saves. A backup made first holds them: Restore brings them back."""
+    if not backup(root, engine, user, "with custom roster"):
+        return
+    for path in custom_rosters(user):
+        shutil.rmtree(path)
+
+
 def key(engine):
     return re.sub(r"[^A-Za-z0-9]+", "-", f"{engine['kind']}-{os.path.basename(os.path.dirname(engine['exe']))}").strip("-")
 
@@ -37,13 +51,13 @@ def _players(user):
 
 def copy(root, source, source_user, engine, user):
     """The NHL 24 saves of one engine into another. What that one has is backed up first. Each engine names its players by
-    number: when both have one player and the numbers differ, the saves go to the player that is there."""
+    number: one player whose number is not there goes to the first one."""
     name = backup(root, source, source_user)
     if not name:
         raise ValueError("That engine has no NHL 24 saves.")
     mine, homes = _players(source_user), os.path.join(user, "home")
     theirs = [n for n in (os.listdir(homes) if os.path.isdir(homes) else []) if n.isdigit()]
-    rename = {mine[0]: theirs[0]} if len(mine) == len(theirs) == 1 else {}
+    rename = {mine[0]: min(theirs, key=int)} if len(mine) == 1 and theirs and mine[0] not in theirs else {}
     os.makedirs(user, exist_ok=True)
     _put(root, engine, user, os.path.join(_dir(root, source), name), "before copy", rename)
 

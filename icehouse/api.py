@@ -150,6 +150,7 @@ class Api:
             "newest": newest and newest["version"],
             "engine_update": bool(newest and main["installed"] and main["version"] != newest["version"]),
             "own_update": self._own_update(), "copy_from": self._copy_from(engine),
+            "custom_roster": bool(engine["installed"] and saves.custom_rosters(user)),
             "job": self._job, "problem": self._problem,
             "running": mine or self._game.other(), "mine": mine, "elapsed": self._game.elapsed(),
             "last_run": prefs.get("last_run"), "played": prefs.get("played") or 0,
@@ -513,6 +514,13 @@ class Api:
         if self._window:
             os.startfile(logs)
         return {"name": os.path.basename(path)}
+
+    @_answer
+    def set_rosters_aside(self):
+        with self._lock:
+            self._free()
+            engine = engines.chosen(self._root)
+            saves.set_rosters_aside(self._root, engine, engines.user_dir(engine))
 
     @_answer
     def open(self, what):

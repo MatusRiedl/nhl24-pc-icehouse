@@ -143,3 +143,17 @@ def test_settings_keep_unknown_keys(ready, root):
 def test_settings_defaults(tmp_path):
     s = config.read_engine(str(tmp_path / "none.json"))
     assert s["display"] == "window" and s["fsr"] and s["language"] == "en" and s["sharpen"] == 75
+
+
+def test_a_custom_roster_can_be_set_aside(ready, root):
+    user = engines.user_dir(engines.chosen(root))
+    save = put_save(user, "profile")
+    assert not ready.state()["custom_roster"]
+    custom = os.path.join(user, "home", "1000", "savedata", "CUSA37933", "RosterCustom0")
+    os.makedirs(custom)
+    with open(os.path.join(custom, "DATA"), "w") as f:
+        f.write("mine")
+    assert ready.state()["custom_roster"] and ready.set_rosters_aside() == {}
+    s = ready.state()
+    assert not s["custom_roster"] and not os.path.exists(custom) and open(save).read() == "profile"
+    assert ready.restore(s["backups"][0]) == {} and open(os.path.join(custom, "DATA")).read() == "mine"

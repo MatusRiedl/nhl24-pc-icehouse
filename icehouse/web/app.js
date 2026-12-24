@@ -37,7 +37,7 @@ addEventListener('blur', () => { if (waitKey) { waitKey = null; draw(true); } })
 { // L1 and R1 change the tab while the launcher is in front
   let down = [false, false];
   setInterval(() => {
-    const pads = [...navigator.getGamepads()].filter((p) => p && p.connected), name = pads.length ? pads[0].id.replace(/\s*\(.*$/, '') : '';
+    const pads = [...navigator.getGamepads()].filter((p) => p && p.connected && p.mapping === 'standard'), name = pads.length ? pads[0].id.replace(/\s*\(.*$/, '') : '';
     if (name !== padName) { padName = name; if (S) draw(true); }
     const now = [4, 5].map((b) => pads.some((p) => p.buttons[b]?.pressed)), hit = now.map((v, i) => v && !down[i]); down = now;
     if (!S || S.running || waitKey || !document.hasFocus() || !$('#modal').hidden || !(hit[0] || hit[1])) return;
@@ -108,6 +108,7 @@ function play() {
   const list = S.engines.filter((x) => x.installed || x.id === e.id);
   const notice = S.problem ? `<div class="notice bad"><span>${esc(S.problem)}</span></div>`
     : crash ? `<div class="notice"><span>NHL 24 closed with an error after ${span(r.seconds)}.</span>${act('open', 'View log', 'btn s push', false, 'log')}</div>`
+    : S.custom_roster && !S.running && !S.job ? `<div class="notice"><span>A custom roster in your saves hides roster edits.</span><button class="btn s push" data-custom>What to do</button></div>`
     : S.job ? `<div class="notice"><span>${esc(S.job.text)}${share(S.job) === null ? '' : `, ${share(S.job)}%`}</span>${act('cancel', 'Cancel', 'btn s push')}</div>` : '';
   return `<div class="page p-play"><section class="card">${notice}<div class="hero"><div><h1>NHL 24</h1><div class="menu" style="margin-top:14px">${items.map((m, i) => `${m[0] ? `<div class="lab">${m[0]}</div>` : ''}<button class="mi${i === menu ? ' on' : ''}" data-menu="${i}" ${m[3]}><b>${m[1]}</b><small>${m[2]}</small></button>`).join('')}</div></div>
     <div><div class="blk"><div class="lab">Engine</div><select id="engine" aria-label="Engine"${dis ? ' disabled' : ''}>${list.map((x) => `<option value="${esc(x.id)}"${x.id === e.id ? ' selected' : ''}>${esc(x.name)}${x.installed ? '' : ', not found'}</option>`).join('')}${S.main_installed ? '' : '<option value="+get">Get nhl24pc by HajDEO</option>'}<option value="+add">Add an engine...</option></select>
@@ -222,7 +223,7 @@ async function call(name, ...args) {
   await refresh(true);
   return r || {};
 }
-const DONE = { backup_now: 'Your saves are backed up', reset_keys: 'The keys are back to the defaults', check_engine: 'Checked', restore: 'The save is back', copy_saves: 'The saves are copied' };
+const DONE = { backup_now: 'Your saves are backed up', reset_keys: 'The keys are back to the defaults', check_engine: 'Checked', restore: 'The save is back', copy_saves: 'The saves are copied', set_rosters_aside: 'The game uses its own roster again. Your custom one is in the newest backup.' };
 async function doAct(name, value) {
   if (name === 'restore') return restoreBox();
   const r = await (name === 'open' ? call('open', value) : call(name));
@@ -242,6 +243,11 @@ function restoreBox() {
     : '<p>There are no backups for this engine yet. ICEHOUSE makes one each time you press Play.</p>', copyButtons(S.copy_from));
 }
 const copyButtons = (from) => from.map((x) => `<button class="btn" data-copy="${esc(x.id)}"${held() ? ' disabled' : ''}>Copy from ${esc(x.name)}</button>`).join('');
+let told = false;
+function customBox() {
+  told = true;
+  box('You have a custom roster', '<p>It was made in the game (Rosters, or a change in Edit Lines). NHL 24 plays with it, so what you change here does not show in the game.</p><p>ICEHOUSE can take it out of your saves, and the game uses its own roster with your ICEHOUSE edits. A backup is made first: Restore a save brings the custom roster back.</p>', `<button class="btn main" data-aside${held() ? ' disabled' : ''}>Use the ICEHOUSE roster</button>`);
+}
 async function start(yes) {
   const r = await call('play', !!yes);
   if (r.ask) box('Before you play', `<p>${esc(r.ask)}</p>`, '<button class="btn main" data-playyes>Play anyway</button>');
@@ -255,9 +261,11 @@ addEventListener('click', async (e) => {
   if ('close' in d) return closeBox();
   if ('playyes' in d) { closeBox(); return start(true); }
   if (d.restore) { closeBox(); const r = await call('restore', d.restore); if (!r.error) say(DONE.restore); return; }
+  if ('custom' in d) return customBox();
+  if ('aside' in d) { closeBox(); return doAct('set_rosters_aside'); }
   if (d.copy) { closeBox(); const r = await call('copy_saves', d.copy); if (!r.error) say(DONE.copy_saves); return; }
   if (d.key) { waitKey = waitKey === d.key ? null : d.key; return draw(true); }
-  if (d.go) { waitKey = null; tab = d.go; return draw(true); }
+  if (d.go) { waitKey = null; tab = d.go; draw(true); if (S.custom_roster && !told && ready() && !S.running && TOOLS.includes(tab)) customBox(); return; }
   if (d.act) return doAct(d.act, d.value);
   if (d.set) return call('set_engine', d.set, d.value);
   if (d.switch) return call('set_engine', d.switch, !t.classList.contains('on'));

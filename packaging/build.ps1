@@ -11,7 +11,15 @@ if ($LASTEXITCODE -ne 0) { throw "could not install the build tools" }
 & $py -m pytest -q
 if ($LASTEXITCODE -ne 0) { throw "tests failed" }
 $web = Join-Path $root 'icehouse\web'
+# ICEHOUSE's roster tools go in as one zip; the launcher unpacks it on first use (icehouse/roster.py)
+$helper = Join-Path $root 'helper\out'
+if (-not (Test-Path (Join-Path $helper 'icehouse-engine.exe'))) { throw 'Run packaging\build_helper.ps1 first.' }
+if (Get-ChildItem $helper -Recurse -Filter 'oo2core*') { throw 'Oodle is in helper\out. It must never be packed.' }
+& $py packaging\zip_helper.py $helper build\helper.zip
+if ($LASTEXITCODE -ne 0) { throw "could not pack the helper" }
 & $py -m PyInstaller --noconfirm --clean --onefile --noconsole --name ICEHOUSE --add-data "$web;icehouse\web" `
-    --paths $root --distpath dist --workpath build --specpath build --log-level WARN packaging\icehouse_main.py
+    --add-data "$root\build\helper.zip;." --add-data "$root\build\helper.zip.sha256;." --version-file "$root\build\version.txt" `
+    --paths $root --distpath dist --workpath build\pyinstaller --specpath build --log-level WARN packaging\icehouse_main.py
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed" }
-Write-Host "Built $root\dist\ICEHOUSE.exe"
+& $py packaging\zip_release.py
+if ($LASTEXITCODE -ne 0) { throw "could not make the release zip" }

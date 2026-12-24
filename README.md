@@ -17,38 +17,53 @@ A launcher by [ICEHOUSE and Puck Peak](#-credits), with [nhl24pc](https://github
 3. Wait. ICEHOUSE downloads the game engine, checks it, and installs both PKGs.
 4. Press **Play NHL 24**.
 
+More in [QUICKSTART](QUICKSTART.md).
+
 ## ✨ What you get
+
+| | |
+|---|---|
+| ![Play](docs/images/play.png) | ![Lines](docs/images/lines.png) |
+| ![Ratings](docs/images/ratings.png) | ![Controls](docs/images/controls.png) |
 
 **Set-up**
 - 📦 One choice: your PKG folder. File names don't matter, and your PKGs are only read
 - 🔁 If the update is missing, ICEHOUSE says so and goes on when you add it
-- 🔒 Every engine download is checked before it is used
+- 🔒 Every download is checked before it is used
+
+**Rosters, by ICEHOUSE**
+- 🏒 Trades, numbers, ratings, X-Factors and every line, saved into the game and read back to check
+- 📈 Player ratings from this week's real NHL games
+- 🔄 Rosters and lines compared with NHL.com and the AHL
+- ↩️ **Put back the game's roster** undoes all of it
 
 **Play**
 - 🎮 Your choice of engine: nhl24pc, ICEHOUSE's build, or a shadPS4 emulator you have
-- 💾 Your saves are backed up before every Play, and you can put any of the newest 10 back
+- 💾 Your saves are backed up before every Play. Put any of the newest 10 back, or copy them to another engine
 - 🖥️ Display mode, window size, FSR, sharpening, HDR, VSync and more on one page
-
-**Coming**
-- 🏒 ICEHOUSE's rosters, lines and weekly ratings
-- ⌨️ Keyboard and controller settings
+- ⌨️ Every key, and the dead zone of both sticks
 
 ## ⚠️ Known issues
 
-- Not tried with the real game yet: the tests use a stand-in for the engine.
-- Microsoft Defender blocks the download of nhl24pc v0.9.5, so set-up stops there. We are looking into it.
+- **Microsoft Defender blocks the download of nhl24pc v0.9.5**, so set-up stops there. ICEHOUSE never works around antivirus. Our own build of the same source is not blocked here; ICEHOUSE uses it once it is on our Releases page.
+- **The roster tools need one file from your own ICEHOUSE roster launcher** (`oo2core_9_win64.dll`). It is a commercial library that we may not give out.
+- **A custom roster made in the game hides roster edits.** ICEHOUSE tells you and can set it aside, after a backup.
 - ICEHOUSE's build and shadPS4 can be added, but NHL 24 has not been tried with them from this launcher.
 - The European version (CUSA37934) is untested.
 
 ## 🔧 Build it yourself
 
-Windows 10 or 11 with Python 3.11:
+Windows 10 or 11 with Python 3.11 and the .NET 8 SDK. ICEHOUSE's roster launcher (2026-12-24 v5) goes into the project folder first; its files are not in this repository.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File packaging\build_helper.ps1
+```
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File packaging\build.ps1
 ```
 
-This runs the tests and makes `dist\ICEHOUSE.exe`. To run from source: `python -m icehouse`. Its files then go to `run\`.
+This runs the tests and makes `dist\ICEHOUSE.exe` and the zip for players. To run from source: `python -m icehouse`. Its files then go to `run\`.
 
 ## 🙏 Credits
 
