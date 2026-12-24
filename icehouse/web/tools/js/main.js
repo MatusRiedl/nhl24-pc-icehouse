@@ -59,7 +59,7 @@ function App() {
   }, [tab, save]);
   if (!tab) return null;
   const Tab = TABS[tab].default, body = html`<${Boundary} key=${tab}><${Tab} active go=${() => {}}/><//>`;
-  return html`<div class="app"><main class="stage">
+  return html`<div class="app" id="app"><main class="stage">
       ${TEAM.includes(tab) ? html`<section class="pane teamstage"><${Rail} s=${rail}/>
           <div class="tpanes"><div class=${cls('tpane', `tab-${tab}`)}>${body}</div></div><${SaveBar} s=${save}/></section>`
         : html`<section class=${cls('pane', `tab-${tab}`)}>${body}</section>`}

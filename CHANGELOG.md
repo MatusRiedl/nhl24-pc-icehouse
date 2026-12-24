@@ -11,6 +11,8 @@ What changed in each version, for players.
 - Edit the rosters in Excel and bring the file back in.
 - A check for mistakes before every save: numbers worn twice, too few goalies, teams that are too full.
 - Your own edits stay after a roster update or new ratings.
+- If a save can't be finished, everything it had written is put back, so there is never half a trade in your game.
+- A roster update gives Utah's players to Arizona's place in the game, and a team left short calls up players from its farm team.
 - A warning when a custom roster made in the game hides your edits, and a button to set it aside.
 - Save backups before every Play, Restore, and copying saves to another engine.
 - Graphics settings, keyboard keys and stick dead zones. L1 and R1 change the tab.

@@ -188,7 +188,7 @@ tr.pk { cursor: pointer; } tr.pk.on td { background: var(--accent); color: var(-
 .box { width: min(560px, 90vw); max-height: 80vh; background: var(--solid); backdrop-filter: none; } .box p { padding: 0 20px 16px; margin: 0; color: var(--text-2); overflow-wrap: anywhere; user-select: text; }
 .log { margin: 0 20px 16px; padding: 10px 12px; height: 46vh; overflow: auto; background: rgba(2, 3, 8, .5); border: 1px solid var(--line); font: 12px/1.5 Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; } .box:has(.log) { width: min(860px, 92vw); }
 .box .set button { flex: none; }
-#status { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #status b { font-weight: 600; } .help .ver { margin-left: auto; white-space: nowrap; color: var(--text-3); }
+#status { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #status b { font-weight: 600; } .help .ver { margin-left: auto; padding-left: 16px; flex: none; white-space: nowrap; color: var(--text-3); }
 @media (max-width: 1250px) { .set { gap: 12px; padding: 7px 16px; } .set .seg button { padding: 0 9px; } }
 
 .soon .btn { align-self: flex-start; }

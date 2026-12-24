@@ -40,7 +40,7 @@ More in [QUICKSTART](QUICKSTART.md).
 - 🔁 Trades of several players at once, and whole rosters edited in Excel
 - ✅ A check for mistakes before every save, and your own edits stay after a roster update
 - 📈 Player ratings from this week's real NHL games, worked out every Monday if you like
-- 🔄 Rosters and lines compared with NHL.com and the AHL
+- 🔄 Rosters and lines compared with NHL.com and the AHL. Utah plays in Arizona's place, and a team left short calls up players from its farm team
 - ↩️ **Put back the game's roster** undoes all of it
 
 **Play**
@@ -54,6 +54,7 @@ More in [QUICKSTART](QUICKSTART.md).
 
 - **Microsoft Defender blocks HajDEO's own download of nhl24pc v0.9.5.** ICEHOUSE comes with our build of the same source, without the `launcher.exe` that most antivirus programs flag. If your antivirus blocks a file, ICEHOUSE stops and tells you; it never works around antivirus.
 - **The roster tools need one file from your own ICEHOUSE roster launcher** (`oo2core_9_win64.dll`). It is a commercial library that we may not give out.
+- **NHL 24 doesn't have every player of today.** A roster update leaves out those it lacks, and can leave two players with the same number. **Check** on Roster lists what is left.
 - **A custom roster made in the game hides roster edits.** ICEHOUSE tells you and can set it aside, after a backup.
 - **DLSS and frame generation need our build of the engine**, which comes with ICEHOUSE. NVIDIA's files (36 MB) are downloaded when you first switch one on. Frame generation also needs hardware-accelerated GPU scheduling in Windows and turns VSync off.
 - This is a first version, tried on one PC.

@@ -16,7 +16,7 @@ namespace IceHouseEngine;
 static class Originals
 {
     const BindingFlags Any = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
-    const long Small = 16 << 20;
+    public const long Small = 16 << 20;
 
     public sealed class Was
     {
@@ -51,6 +51,8 @@ static class Originals
 
     static Dictionary<string, Was> Read(ModStore store) =>
         File.Exists(ListOf(store)) ? JsonSerializer.Deserialize<Dictionary<string, Was>>(File.ReadAllText(ListOf(store))) : new();
+
+    public static long? LengthOf(ModStore store, string file) => Read(store).FirstOrDefault(k => string.Equals(k.Key, file, StringComparison.OrdinalIgnoreCase)).Value?.Length;
 
     /// <summary>Before a save writes: a file that no save has touched yet is noted as it is.</summary>
     static void Keep(ModStore __instance, ModEntry __0, string __1)

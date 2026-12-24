@@ -14,7 +14,10 @@ The approved plan and the research are in `docs/` on the owner's PC (not in git:
 - ICEHOUSE's four extra graphics switches stay hidden until we have that build and know their values.
 - ICEHOUSE's own tools and page run in a .NET 8 helper (`icehouse-engine.exe`), packed in the exe and unpacked on first use. It is tied to ICEHOUSE's launcher 2026-12-24 v5: `build_helper.ps1` stops for any other version.
 - Oodle (`oo2core_9_win64.dll`) is never packed. The player points to their own ICEHOUSE folder.
-- Our releases carry two files: `NHL-24-Icehouse-v<ver>.zip` (launcher updates) and `NHL24-PC-v<ver>-icehouse.zip` (our build of nhl24pc, preferred over HajDEO's zip).
+- Our releases carry four files: `NHL-24-Icehouse-v<ver>.zip` (launcher updates), `NHL24-PC-v<ver>-icehouse.zip` (our build of nhl24pc, preferred over HajDEO's zip), its source, and `NHL24-NVIDIA-files-<n>.zip`.
+- DLSS and frame generation are in our build of the engine only (0.9.5.1). NVIDIA's files are never in git and are fetched when first switched on.
+- ICEHOUSE's tools are corrected in memory by the helper (`helper/Fixes.cs`, `Originals.cs`, `Rollback.cs`); its files stay as they are. A save is all or nothing, undo ends exactly at the game's own files.
+- The player's own edits are kept in `roster-tools/my-edits.json` and go back after an update, except where the update moved the player elsewhere.
 - Our build of the engine is inside `NHL 24 Icehouse.exe` too, so the first set-up needs no download. Updates are still downloaded.
 - Top left: Puck Peak's app dock (NHL Legacy, NHL 19, NHL 27) from the shared kit. Under the tabs: both Discords.
 - The program is `NHL 24 Icehouse.exe` with the owner's badge as icon; the release zip is `NHL-24-Icehouse-v<ver>.zip`. The logo in the window stays ICEHOUSE.
@@ -32,11 +35,13 @@ The approved plan and the research are in `docs/` on the owner's PC (not in git:
 | 1 | Window, engine download, PKG folder to ready | Done with the real PKGs. The packed exe installed our engine zip from a local stand-in for our releases page |
 | 2 | Play: engines, launch, settings, backups, crash notice | Works with nhl24pc in the real game. ICEHOUSE's build and shadPS4 only with stand-ins: we have no copy |
 | 3 | Go/no-go for the ICEHOUSE helper | Go |
-| 4 | Roster, Lines, Ratings, Updates | Number and line change seen in the game, undo gives identical files. Weekly ratings applied and undone from the packed exe, and seen in the game. Roster updates from NHL.com only read back from the files, not looked at in the game |
+| 4 | Roster, Lines, Ratings, Updates | Number and line change seen in the game, undo gives identical files. Weekly ratings applied and undone from the packed exe, and seen in the game. A roster update seen in the game (Marner in Vegas). Corrected after that: Arizona gets Utah's players, short teams call up from the farm |
 | 5 | Graphics and Controls | Display mode, window size, FSR, sharpening, smooth menus (30 or 60 fps), shader cache, language and a changed key seen to work. PS4 Pro mode gives a black screen and HDR is untested, so both are hidden unless already on. Frame rate limit 120 seen in a match (90 and 144 not tried), FPS counter seen. The game runs with VSync on and with stable mode on; what they change was not measured. One player for all pads, motion and stick dead zones need a controller: not tried |
 | 6 | Packaging, launcher updates, report, licences | Built. Tabs, report, self-update, Play, a ratings write and the real GitHub check done with the packed exe on this PC. The whole PKG install was run from source, from the packed exe up to 6 GB into the base game, then cancelled (fresh folder, PKGs elsewhere, no public release). Not tried on a clean PC |
 | 6b | What ICEHOUSE's launcher had and ours not | Done: roster check on start, weekly ratings, run list, log window, priority, several game copies. Left: their four picture switches (need their build), Discord status and overlay |
-| 7 | Release | Draft `v0.1.0` on GitHub with its text. Waits for its three files and the owner's Publish |
+| 6c | The owner's list: archives, DLSS and frame generation, Excel, kept edits, trades of several players, roster check, Ko-fi | Done. A real split 7z of the 1.60 update installed; zip only with small test files, rar not tried. DLSS and 2x played in a match from the launcher at 60; DLSS at 120 and 4x tried apart. A 9-player trade and an Excel edit seen in the game, two whole teams swapped in the files. NVIDIA's download from the release can only be tried once it is public |
+| 6d | Online play, live rink and replays | Assessed only: `docs/notes/online-assessment.md` |
+| 7 | Release | Draft `v0.1.0` on GitHub with its text. Waits for its four files and the owner's Publish |
 
 **Engine and antivirus.** Microsoft Defender quarantines HajDEO's `NHL24-PC-v0.9.5.zip` as `Trojan:Win32/Suschil!rfn`. Most
 VirusTotal flags are on its `launcher.exe`, which we don't need. Not proven to be a false alarm. `packaging/build_engine.ps1`
@@ -45,11 +50,12 @@ to hosting our build (2026-12-24). It goes on our release with its licence and i
 Since our build is inside the exe, players no longer depend on that download for the first set-up. The release must not be marked pre-release: the launcher asks GitHub for the
 latest full release. The launcher never works around antivirus.
 
-Open: the licence of this repository; Ko-fi link; replacing Oodle; the European version; PKG or
+Open: the licence of this repository; replacing Oodle; the European version; PKG or
 launcher folders with letters outside the PC's own code page.
 
 ## Next steps
 1. Owner: decide on better ratings (age step, softer goalies, equal limits; then Puck Peak projections and a nightly ratings file).
-2. Owner: add the three files to the draft release, then make the repository public and press Publish.
+2. Owner: add the four files to the draft release, then make the repository public and press Publish.
 3. After that: first start from the public release on a clean PC, up to Ready to play.
-4. Ask ICEHOUSE for: their nhl24 build, the mod files behind their unused mod switches, what the Stats tab should show, a Discord application id. Send them the three bugs we corrected. Gaps: `docs/notes/icehouse-gaps.md`.
+4. If wanted: live score and rink from the running game first, then step 1 of online play (sign-in).
+5. Ask ICEHOUSE for: their nhl24 build, the mod files behind their unused mod switches, what the Stats tab should show, a Discord application id. Send them the bugs we corrected (listed in `helper/Fixes.cs`, `Originals.cs` and `Rollback.cs`). Gaps: `docs/notes/icehouse-gaps.md`.

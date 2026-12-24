@@ -509,20 +509,27 @@ sealed class Extras
 
     static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>The kept lines, with somebody of the update's lines in the place of each player who has left. Null when nobody fits.</summary>
+    /// <summary>The kept lines, with somebody of the update's lines in the place of each player who has left. Special teams take only
+    /// men of those lines: the game can crash at puck drop when one of them has no line of his own. Null when nobody fits.</summary>
     Dictionary<string, int> Fill(Dictionary<string, int> mine, Dictionary<string, int> now, HashSet<int> on)
     {
+        static bool Even(string slot) => RosterLines.Category(slot) is "l" or "g";
         var plan = mine.Where(s => now.ContainsKey(s.Key)).ToDictionary(s => s.Key, s => s.Value);
-        foreach (var slot in plan.Keys.ToList())
+        var instead = new Dictionary<int, int>();
+        foreach (var slot in plan.Keys.OrderBy(s => Even(s) ? 0 : 1).ToList())
         {
-            if (plan[slot] < 0 || on.Contains(plan[slot])) continue;
+            int left = plan[slot];
+            if (left < 0 || on.Contains(left)) continue;
             var kind = RosterLines.Category(slot);
             var used = plan.Where(s => RosterLines.Category(s.Key) == kind).Select(s => s.Value).ToHashSet();
-            int was = ById.TryGetValue(plan[slot], out var gone) ? gone.PositionPrimary : -1;
-            var free = now.Where(s => RosterLines.Category(s.Key) == kind && s.Value >= 0 && on.Contains(s.Value) && !used.Contains(s.Value)).ToList();
-            int pick = free.OrderByDescending(s => s.Key == slot).ThenByDescending(s => ById[s.Value].PositionPrimary == was).Select(s => s.Value).DefaultIfEmpty(-1).First();
+            int was = ById.TryGetValue(left, out var gone) ? gone.PositionPrimary : -1;
+            var from = Even(slot) ? now.Where(s => RosterLines.Category(s.Key) == kind) : plan.Where(s => Even(s.Key) && gone != null && ById.TryGetValue(s.Value, out var p) && p.IsGoalie == gone.IsGoalie);
+            int pick = from.Where(s => s.Value >= 0 && on.Contains(s.Value) && !used.Contains(s.Value))
+                .OrderByDescending(s => Even(slot) ? s.Key == slot : instead.GetValueOrDefault(left, -1) == s.Value)
+                .ThenByDescending(s => ById[s.Value].PositionPrimary == was).ThenByDescending(s => ById[s.Value].Overall).Select(s => s.Value).DefaultIfEmpty(-1).First();
             if (pick < 0) return null;
             plan[slot] = pick;
+            if (Even(slot)) instead[left] = pick;
         }
         return plan;
     }
@@ -592,6 +599,8 @@ sealed class Extras
         string tail = left.Count > 0 ? " Not put back: " + string.Join("; ", left.Take(6)) + (left.Count > 6 ? $" and {left.Count - 6} more" : "") + "." : "";
         if (Raw.Count > 0)
         {
+            var bad = Check().New.Where(p => p.stop).Select(p => p.text).ToList();
+            if (bad.Count > 0) tail += " Your edits leave a gap now: " + string.Join(" ", bad.Take(3)) + " Mend it on Roster before you play.";
             var save = (Task)Do("SaveToGame");
             for (int i = 0; i < 3 && !save.IsCompleted && Get<object>("_question") is { } q; i++) { Do("Answer", P(q, "id"), "yes"); await Task.Yield(); }     // the player said yes to the update already
             await save;
@@ -599,7 +608,7 @@ sealed class Extras
         }
         _mine = null;
         _touch("mine");
-        Say(back > 0 ? $"In your game, with {Num(back, "edit")} of your own put back.{tail}" : (said ?? "Nothing to put back.") + tail, left.Count > 0 ? "caution" : "good");
+        Say(back > 0 ? $"In your game, with {Num(back, "edit")} of your own put back.{tail}" : (string.IsNullOrEmpty(said) ? "Nothing to put back." : said) + tail, tail != "" ? "caution" : "good");
     }
 
     /// <summary>The game's own roster is back: nothing of the player's is kept, but a copy of the list stays beside it.</summary>
