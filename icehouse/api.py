@@ -13,7 +13,7 @@ import webbrowser
 import zipfile
 import zlib
 
-from . import __version__, archive, config, controls, dlss5, download, engines, home, install, launch, nvidia, pc, report, roster, saves, update, xlsx
+from . import __version__, archive, config, controls, dlss5, download, engines, home, install, launch, nvidia, online, pc, report, roster, saves, update, xlsx
 
 RUNNING = "NHL 24 is running. Close it first."
 BUSY = "Something is still being installed."
@@ -81,6 +81,7 @@ class Api:
         self._newest = None              # nhl24pc's newest release
         self._pc = {}
         self._closed = threading.Event()
+        self._played = None              # the name of the engine that the last Play started
         self._tried = None               # the PKGs that the last install of this session saw
 
     # ---- start and end (not for the page: pywebview leaves names with _ alone)
@@ -198,7 +199,7 @@ class Api:
             "games": self._games(prefs), "priority": self._priority(prefs), "found": self._tools.found(),
             "diag": bool(prefs["diag"]), "auto_rosters": bool(prefs["auto_rosters"]), "auto_ratings": bool(prefs["auto_ratings"]),
             "backup": bool(prefs["backup"]), "hide": bool(prefs["hide"]), "stable": bool(prefs["stable"]),
-            "backups": backups,
+            "backups": backups, "online": {**online.status(self._root), "edited": self._edited()},
             "tools": self._tools_state(have), "pc": {**self._pc, "free": pc.free_gb(game)}}
 
     def _runs(self, prefs):
@@ -482,15 +483,35 @@ class Api:
             left = [e for e in config.load(self._root).get("engines") or [] if e.get("exe") != gone["exe"]]
             config.update(self._root, engines=left, engine=None)
 
+    # ---- online play (its own engine; the chosen engine stays as it is)
+    @_answer
+    def online_name(self, name):
+        self._free()
+        online.set_name(self._root, name)
+
+    def _edited(self):
+        """The game has roster edits of the launcher's. Only the roster tools know; what they said last is kept."""
+        undo = ((self._tools.slice("save") or {}).get("undo") or {}) if self._tools.alive() else None
+        before = bool(config.load(self._root).get("roster_edited"))
+        if not undo:
+            return before
+        now = bool(undo.get("enabled"))
+        if now != before:
+            config.update(self._root, roster_edited=now or None)
+        return now
+
+    def play_online(self, yes=False):
+        return self.play(yes, True)
+
     # ---- playing
     @_answer
-    def play(self, yes=False):
+    def play(self, yes=False, online_play=False):
         with self._lock:
             self._free()
-            engine = engines.chosen(self._root)
             have = install.installed(self._game_dir())
             if not have or not have["ready"]:
                 raise ValueError("NHL 24 1.60 is not installed yet.")
+            engine = online.prepare(self._root) if online_play else engines.chosen(self._root)
             if not engine["installed"]:
                 raise ValueError(f"{engine['name']} is not there any more. Choose another engine.")
             user = engines.user_dir(engine)
@@ -501,6 +522,9 @@ class Api:
                 ask.append(f"This engine has no user folder of its own. Your saves go to {user}, which other PS4 games use too.")
             if self._tools.unsaved():
                 ask.append(f"You have {_edits(self._tools.unsaved())} not in the game yet. They are lost when the game starts.")
+            if online_play and self._edited():
+                ask.append("Your game has roster edits. Online play is only tested with the game's own roster, and both players need the same one. "
+                           "Put back the game's roster on the Roster tab first.")
             if ask and not yes:
                 return {"ask": " ".join(ask) + " Play anyway?"}
             self._stop_tools()                     # the game needs the memory
@@ -510,6 +534,7 @@ class Api:
             can = self._nvidia(engine, prefs) if settings else None
             if can and config.read_engine(settings)["dlss5"]:         # the folder may have moved since it was turned on
                 config.write_engine(settings, "dlss5_file", dlss5.file(self._root, prefs["dlss5_own"]) or "")
+            self._played = engine["name"]
             self._game.start(engines.command(engine, self._eboot()), engines.environment(engine, config.load(self._root)),
                              self._priority(config.load(self._root)))
         if config.load(self._root)["hide"] and self._window:
@@ -517,7 +542,7 @@ class Api:
 
     def _ended(self, seconds, code):
         try:
-            launch.remember(self._root, seconds, code, engines.chosen(self._root)["name"])
+            launch.remember(self._root, seconds, code, self._played)
         finally:
             if self._window and not self._closed.is_set():
                 self._window.show()

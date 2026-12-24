@@ -2,6 +2,11 @@
 
 What changed in each version, for players.
 
+## Not released yet
+
+- Multiplayer, an early test: save a player name once, see the server, press Play online. It uses its own engine with its own saves and settings.
+- A warning before online play when your game has roster edits.
+
 ## 0.1.0
 
 - Choose your PKG folder once: ICEHOUSE puts the game engine in place, installs NHL 24 and its 1.60 update. A zip, 7z or rar with the PKGs in it works too.

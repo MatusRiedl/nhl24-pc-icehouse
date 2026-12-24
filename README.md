@@ -51,6 +51,11 @@ More in [QUICKSTART](QUICKSTART.md).
 - 🧪 DLSS 5 on NVIDIA RTX cards, experimental, with our file or your own
 - ⌨️ Every key, and the dead zone of both sticks
 
+**Multiplayer (early test, this branch only)**
+- 🌐 Save a player name once, see the server, press **Play online**. The launcher writes the files that the online engine needs
+- 🧱 Online play has its own engine, saves and settings. Your own engine and saves stay as they are
+- 🔁 A warning when your game has roster edits: online play is only tested with the game's own roster
+
 ## ⚠️ Known issues
 
 - **Microsoft Defender blocks HajDEO's own download of nhl24pc v0.9.5.** ICEHOUSE comes with our build of the same source, without the `launcher.exe` that most antivirus programs flag. If your antivirus blocks a file, ICEHOUSE stops and tells you; it never works around antivirus.
@@ -59,7 +64,7 @@ More in [QUICKSTART](QUICKSTART.md).
 - **A custom roster made in the game hides roster edits.** ICEHOUSE tells you and can set it aside, after a backup.
 - **DLSS 5 redraws the finished picture**, menus and score too, and is heavy on the graphics card. Its file (263 MB) is downloaded when you first switch it on. It was tried on an RTX 5080 only.
 - **DLSS and frame generation need our build of the engine**, which comes with ICEHOUSE. NVIDIA's files (36 MB) are downloaded from Puck Peak's server when you first switch one on, or you choose your own on the Graphics tab. Frame generation also needs hardware-accelerated GPU scheduling in Windows and turns VSync off.
-- **Multiplayer is under construction.** The tab is there, online play is not.
+- **Multiplayer is an early test.** The online engine, its game patches and the server address are not in this repository or in the released exe. Without them the Multiplayer tab says "Not installed".
 - This is a first version, tried on one PC.
 - ICEHOUSE's build and shadPS4 can be added, but NHL 24 has not been tried with them from this launcher.
 - The European version (CUSA37934) is untested.
@@ -76,7 +81,13 @@ powershell -ExecutionPolicy Bypass -File packaging\build_helper.ps1
 powershell -ExecutionPolicy Bypass -File packaging\build.ps1
 ```
 
-This runs the tests and makes `dist\NHL 24 Icehouse.exe`. Our changes to the game engine are in [engine](engine/README.md). To run from source: `python -m icehouse`. Its files then go to `run\`.
+To pack online play in too, run this before `build.ps1`. The kit folder holds `server.json`, `nhl24-online.xml` and `config.default.json`:
+
+```powershell
+python packaging\zip_online.py <online engine folder> <its licence file> <kit folder> build\icehouse-online.zip
+```
+
+`build.ps1` runs the tests and makes `dist\NHL 24 Icehouse.exe`. Our changes to the game engine are in [engine](engine/README.md). To run from source: `python -m icehouse`. Its files then go to `run\`.
 
 ## 🙏 Credits
 

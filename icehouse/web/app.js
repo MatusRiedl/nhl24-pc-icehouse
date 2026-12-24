@@ -194,7 +194,11 @@ const P = {
       <div class="col">${card('This PC', '', `<div style="padding:0 20px 14px">${pcRows()}${kv('Screen', `${Math.round(screen.width * devicePixelRatio / 2) * 2} × ${Math.round(screen.height * devicePixelRatio / 2) * 2}`)}${kv('Engine', esc(e.name))}</div>`)}
       ${e.lacks.includes('stable') ? '' : card('If something is wrong', '', pref('stable', 'Stable mode', 'Waits for the graphics card; a little slower, fewer rare crashes') + (e.lacks.includes('diag') ? '' : pref('diag', 'More details in the log', 'For a report. Turn it off again: it slows the game')))}</div></div>`;
   },
-  multi: () => `<div class="page"><section class="card soon multi"><i class="tag">Under construction</i><h2>Multiplayer</h2><p>Online play for NHL 24 is being built. It is not in version ${esc(S.version)} yet; a launcher update brings it to this tab.</p><p>News comes on our Discords first.</p><div class="links">${discords()}</div></section></div>`,
+  multi() {
+    const o = S.online, dis = held(), ok = ready() && o.installed && o.server && /^[A-Za-z0-9_]{3,16}$/.test(o.name);
+    if (!o.installed) return `<div class="page"><section class="card soon multi"><i class="tag">Not installed</i><h2>Multiplayer</h2><p>The online engine is not in this folder yet (engines\\icehouse-online\\nhl24_new.exe). Put the Ice House online kit in the game folder and open this tab again.</p><div class="links">${discords()}</div></section></div>`;
+    return `<div class="page p-multi"><div class="col">${card('Online play', S.running ? 'Close NHL 24 to change these' : '', set('Player name', 'Shown to other players. 3 to 16 letters, digits or _. Every player needs a different one.', `<div class="row"><input id="oname" type="text" maxlength="16" value="${esc(typed ?? o.name)}" aria-label="Player name"${dis ? ' disabled' : ''}><button class="btn s" data-onlinename${dis ? ' disabled' : ''}>Save</button></div>`) + set('Server', 'Where your matches are found', `<b>${esc(o.server || 'Not set')}</b>`) + (o.edited ? '<p class="pp err">Your game has roster edits. Both players need the same roster: put back the game\'s roster on the Roster tab before you play online.</p>' : '') + `<p class="pp">Online play uses its own engine, with its own settings and saves. Your normal engine and its saves are not changed. The first time, EA's user agreement appears in the game: accept it there.</p><div class="foot"><span class="hint">${S.running ? 'NHL 24 is running' : !o.name ? 'Save your player name first' : ok ? 'Ready' : !o.server ? 'This launcher came without a server address' : 'Set up the game on the Play tab first'}</span><button class="btn main" data-onlineplay${ok && !dis ? '' : ' disabled'}>Play online</button></div>`)}</div></div>`;
+  },
   updates() {
     const dis = held();
     const eng = !S.main_installed ? ['Not installed', act('get_engine', 'Install', 'btn s', dis)]
@@ -302,8 +306,12 @@ function customBox() {
   told = true;
   box('You have a custom roster', '<p>It was made in the game (Rosters, or a change in Edit Lines). NHL 24 plays with it, so what you change here does not show in the game.</p><p>ICEHOUSE can take it out of your saves, and the game uses its own roster with your ICEHOUSE edits. A backup is made first: Restore a save brings the custom roster back.</p>', `<button class="btn main" data-aside${held() ? ' disabled' : ''}>Use the ICEHOUSE roster</button>`);
 }
+let online = false, typed = null;           // Play online was pressed; a player name that is not saved yet
+async function saveName() { const r = await call('online_name', $('#oname').value); if (!r.error) { typed = null; say('Your player name is saved'); draw(true); } }
+addEventListener('input', (e) => { if (e.target.id === 'oname') typed = e.target.value; });
+addEventListener('keydown', (e) => { if (e.target.id === 'oname' && e.key === 'Enter') saveName(); });
 async function start(yes) {
-  const r = await call('play', !!yes);
+  const r = await call(online ? 'play_online' : 'play', !!yes);
   if (r.ask) box('Before you play', `<p>${esc(r.ask)}</p>`, '<button class="btn main" data-playyes>Play anyway</button>');
 }
 
@@ -312,7 +320,9 @@ addEventListener('click', async (e) => {
   const t = e.target.closest('button'); if (!t || t.disabled || !S) return;
   const d = t.dataset;
   if (d.link) return call('open_link', d.link);
-  if (t.id === 'play') { t.disabled = true; return start(); }
+  if (t.id === 'play') { t.disabled = true; online = false; return start(); }
+  if ('onlineplay' in d) { t.disabled = true; online = true; return start(); }
+  if ('onlinename' in d) return saveName();
   if ('close' in d) return closeBox();
   if ('playyes' in d) { closeBox(); return start(true); }
   if (d.restore) { closeBox(); const r = await call('restore', d.restore); if (!r.error) say(DONE.restore); return; }

@@ -22,7 +22,10 @@ if ($LASTEXITCODE -ne 0) { throw "could not pack the helper" }
 # Our build of the engine goes in too, so the first set-up needs no download
 $engine = @(Get-Item (Join-Path $root 'engine-build\NHL24-PC-v*-icehouse.zip') -ErrorAction SilentlyContinue)
 if ($engine.Count -ne 1) { throw 'Run packaging\build_engine.ps1 first (one engine zip in engine-build).' }
-& $py -m PyInstaller --noconfirm --clean --onefile --noconsole --name 'NHL 24 Icehouse' --icon "$root\packaging\icon.ico" --add-data "$web;icehouse\web" `
+# The online engine (packaging\zip_online.py), when there is one
+$online = Join-Path $root 'build\icehouse-online.zip'
+$more = if (Test-Path $online) { @('--add-data', "$online;.") } else { @() }
+& $py -m PyInstaller @more --noconfirm --clean --onefile --noconsole --name 'NHL 24 Icehouse' --icon "$root\packaging\icon.ico" --add-data "$web;icehouse\web" `
     --add-data "$root\build\helper.zip;." --add-data "$root\build\helper.zip.sha256;." --add-data "$($engine[0].FullName);." --add-data "$root\THIRD-PARTY.txt;." --version-file "$root\build\version.txt" `
     --paths $root --distpath $Dist --workpath build\pyinstaller --specpath build --log-level WARN packaging\icehouse_main.py
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed" }
