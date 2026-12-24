@@ -5,6 +5,7 @@ import contextlib
 import functools
 import io
 import os
+import sys
 import threading
 import time
 import urllib.error
@@ -112,7 +113,8 @@ class Api:
 
     def _check(self):
         self._own = download.ours()
-        self._newest = download.latest()
+        if not download.packed_engine():
+            self._newest = download.latest()
 
     def _auto(self):
         """What the player asked for on every start: a look at today's rosters, and new ratings once a week. ICEHOUSE's tools
@@ -162,9 +164,9 @@ class Api:
             raise ValueError(WRITING)
 
     def _offer(self):
-        """The version of the newest nhl24pc we know of: on GitHub, or packed in our own exe."""
+        """The version of the nhl24pc this launcher has inside; run from source, the newest on GitHub."""
         ours = download.packed_engine()
-        return max([v for v in (self._newest and self._newest["version"], ours and ours[1]) if v], key=update.number, default=None)
+        return ours[1] if ours else self._newest and self._newest["version"]
 
     # ---- the page's picture of everything
     def state(self):
@@ -272,10 +274,10 @@ class Api:
             process.kill()
 
     def _get_engine(self):
-        """Download the newest nhl24pc, check it and put it in place."""
+        """Put nhl24pc in place: the one inside our exe, or from source a checked download."""
         self._say("Getting the game engine, nhl24pc", 0, 0)
-        ours, have = download.packed_engine(), engines.listing(self._root)[0]
-        if ours and (not have["installed"] or update.number(ours[1]) > update.number(have["version"])):     # no download needed
+        ours = download.packed_engine()
+        if ours:
             self._say(f"Installing nhl24pc v{ours[1]}", 0, 0)
             return engines.install(self._root, *ours)
         info = self._newest = download.latest()
@@ -436,8 +438,7 @@ class Api:
             path = download.fetch(os.path.join(self._root, "engines", ".downloads"), info,
                                   lambda done, total: self._say(text, done, total), self._cancel)
             self._say(f"Starting ICEHOUSE {info['version']}", 0, 0)
-            new = update.unpack(path, os.path.dirname(update.me()))
-            os.remove(path)
+            new = update.beside(path, os.path.dirname(update.me()))
             self._stop_tools()
             update.swap(update.me(), new)
             self._leave()
@@ -700,11 +701,25 @@ class Api:
         dlss5.take(self._root, path)
         config.update(self._root, dlss5_own=True)
 
-    def _get_nvidia(self, engine, path, name, value):
+    @_answer
+    def use_nvidia(self, whose):
+        """NVIDIA's files for DLSS and frame generation: "ours" downloads them, "pick" takes the player's own."""
+        self._free()
+        engine = engines.chosen(self._root)
+        if not (self._nvidia(engine) or {}).get("dlss"):
+            raise ValueError("Your graphics card or this engine can't do that.")
+        if whose == "ours":
+            return self._start_job("engine", "Getting NVIDIA's files", lambda: self._get_nvidia(engine))
+        path = self._pick("NVIDIA files (*.zip;*.dll)")
+        if path:
+            self._start_job("engine", "Copying your NVIDIA files", lambda: nvidia.take(path, os.path.dirname(engine["exe"])))
+
+    def _get_nvidia(self, engine, path=None, name=None, value=None):
         text = "Downloading NVIDIA's files"
         self._say(text, 0, 0)
         nvidia.get(self._root, os.path.dirname(engine["exe"]), lambda done, total: self._say(text, done, total), self._cancel)
-        config.write_engine(path, name, value)
+        if path:
+            config.write_engine(path, name, value)
 
     def _keys_file(self):
         self._free()
@@ -770,6 +785,7 @@ class Api:
     @_answer
     def open(self, what):
         path = {"log": os.path.join(self._root, "logs", launch.LOG), "game": self._game_dir(),
+                "licences": os.path.join(getattr(sys, "_MEIPASS", None) or os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "THIRD-PARTY.txt"),
                 "saves": engines.user_dir(engines.chosen(self._root))}.get(what)
         if not path or not os.path.exists(path):
             raise ValueError("That is not there yet.")

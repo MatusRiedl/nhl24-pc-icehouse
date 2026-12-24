@@ -1,4 +1,5 @@
-"""nhl24pc's newest release on GitHub, and downloads that are always checked (SHA-256) and can go on after a break."""
+"""Our newest release on GitHub, the engine inside our exe, and downloads that are always checked (SHA-256) and can go on
+after a break."""
 import errno
 import hashlib
 import json
@@ -13,7 +14,7 @@ from . import __version__
 RELEASES = "https://api.github.com/repos/HajDEO/nhl24pc/releases/latest"
 OURS = "https://api.github.com/repos/MatusRiedl/nhl24-pc-icehouse/releases/latest"
 ASSET = re.compile(r"NHL24-PC-v([\d.]+\d)(-icehouse)?\.zip")        # -icehouse: the same source, built by us
-LAUNCHER = re.compile(r"NHL-24-Icehouse-v([\d.]+\d)\.zip")
+LAUNCHER = re.compile(r"NHL-24-Icehouse\.exe")                         # the only file on our releases; the tag is its version
 MAX_BYTES = 1024 ** 3
 TIMEOUT = 20
 BLOCKED = ("Your antivirus blocked {}, so nothing was installed. The name of what it found is in its history "
@@ -36,7 +37,7 @@ def release(data, asset=ASSET):
     for a in data.get("assets") or []:
         digest, name = a.get("digest") or "", asset.fullmatch(a.get("name") or "")
         if name and re.fullmatch(r"sha256:[0-9a-fA-F]{64}", digest):
-            return {"version": name[1], "name": a["name"],
+            return {"version": name[1] if name.re.groups else str(data.get("tag_name") or "").lstrip("v"), "name": a["name"],
                     "url": a["browser_download_url"], "size": int(a.get("size") or 0), "sha256": digest[7:].lower()}
     raise ValueError("The newest nhl24pc release has no Windows zip with a checksum.")
 
@@ -46,10 +47,10 @@ def _answer(url):
         return json.loads(r.read(2 * 1024 * 1024).decode("utf-8"))
 
 
-def ours(asset=LAUNCHER):
-    """Our own newest release; None when there is none (or no such file in it)."""
+def ours():
+    """Our own newest release; None when there is none (or no launcher in it)."""
     try:
-        return release(_answer(os.environ.get("ICEHOUSE_OWN_RELEASES") or OURS), asset)
+        return release(_answer(os.environ.get("ICEHOUSE_OWN_RELEASES") or OURS), LAUNCHER)
     except urllib.error.HTTPError as e:
         if e.code != 404:
             raise
@@ -59,13 +60,13 @@ def ours(asset=LAUNCHER):
 
 
 def latest():
-    """The game engine: our build of HajDEO's source when our release has one (antivirus programs flag the launcher.exe in
-    HajDEO's zip, which ours leaves out), else HajDEO's own."""
-    return ours(ASSET) or release(_answer(os.environ.get("ICEHOUSE_RELEASES") or RELEASES))
+    """HajDEO's newest engine: only for a launcher that has none inside, which is one run from source."""
+    return release(_answer(os.environ.get("ICEHOUSE_RELEASES") or RELEASES))
 
 
 def packed_engine():
-    """(path, version) of the engine zip inside our own exe (packaging/build.ps1), else None."""
+    """(path, version) of the engine zip inside our own exe (packaging/build.ps1), else None. Players only ever get this one:
+    antivirus programs flag the launcher.exe in HajDEO's zip, and his build has no DLSS. A newer one comes with a new exe."""
     folder = getattr(sys, "_MEIPASS", None)
     for name in os.listdir(folder) if folder else ():
         if m := ASSET.fullmatch(name):

@@ -1,6 +1,6 @@
-"""NVIDIA's files for DLSS and frame generation as one zip for our release (icehouse/nvidia.py downloads it):
+"""NVIDIA's files for DLSS and frame generation as one zip for Puck Peak's server (icehouse/nvidia.py downloads it):
     python packaging\\zip_nvidia.py <DLSS SDK folder> <Streamline pack .zip> <out folder>
-Only what NVIDIA lets an application pass on (the release DLLs), with its licences. The zip never goes into Git."""
+Only what NVIDIA lets an application pass on (the release DLLs), with its licences. The zip never goes into Git, on a release or into the exe."""
 import hashlib
 import os
 import sys

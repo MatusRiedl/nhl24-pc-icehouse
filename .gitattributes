@@ -1,3 +1,4 @@
 * text=auto eol=lf
 *.ps1 eol=crlf
 *.woff2 binary
+engine/*.patch -text

@@ -1,15 +1,19 @@
-"""DLSS and frame generation: whether this PC and this engine can do them, and NVIDIA's files, which are downloaded the first
-time the player turns one on. They come from our own release as one zip with NVIDIA's licences, and go beside the engine's exe."""
+"""DLSS and frame generation: whether this PC and this engine can do them, and NVIDIA's files. They are
+downloaded from Puck Peak's server the first time the player turns one on, as one zip with NVIDIA's licences, or are the player's
+own. They are never on our release or in our exe, and go beside the engine's exe."""
+import contextlib
 import functools
 import os
 import re
 import shutil
+import struct
 import zipfile
 
 from . import download
 
 PACK = "NHL24-NVIDIA-files-1.zip"
-ASSET = re.compile(r"NHL24-NVIDIA-files-(1)\.zip")
+URL = "https://ot.puckpeak.com/app/packs/" + PACK
+SIZE = 35_862_057
 SHA256 = "19615b3ea4648a9fcf6460322fb4046a1198841b548176202aed40c56dfd41cc"
 UPSCALER = "nvngx_dlss.dll"
 FRAMES = ("sl.interposer.dll", "sl.common.dll", "sl.dlss_g.dll", "sl.reflex.dll", "sl.pcl.dll", "nvngx_dlssg.dll")
@@ -71,16 +75,14 @@ def about(engine, gpu):
         return None
     card = series(gpu)
     return {"dlss": card > 0, "frames": frames(card), "scheduling": scheduling() if card else None,
-            "here": here(os.path.dirname(engine["exe"]))}
+            "here": here(os.path.dirname(engine["exe"])), "mb": round(SIZE / 1e6)}
 
 
 def get(root, folder, progress=None, cancel=None):
     """Put NVIDIA's files into the engine's folder. A copy of the pack beside the launcher is used when it is the right one."""
     path = os.path.join(root, PACK)
     if not (os.path.isfile(path) and download.sha256(path) == SHA256):
-        info = download.ours(ASSET)
-        if not info or info["sha256"] != SHA256:
-            raise ValueError("NVIDIA's files are not on offer right now. Try again after the next launcher update.")
+        info = {"name": PACK, "url": os.environ.get("ICEHOUSE_NVIDIA_URL") or URL, "size": SIZE, "sha256": SHA256}
         path = download.fetch(os.path.join(root, "engines", ".downloads"), info, progress, cancel)
     unpack(path, folder)
     if os.path.dirname(path) != root:
@@ -102,3 +104,44 @@ def unpack(path, folder):
             with z.open(info) as src, open(target + ".new", "wb") as dst:
                 shutil.copyfileobj(src, dst, 1024 * 1024)
             os.replace(target + ".new", target)
+
+
+def _is_dll(head):
+    """A 64-bit Windows DLL, by its first bytes. It is read, never loaded."""
+    try:
+        at = struct.unpack_from("<I", head, 0x3C)[0] if head[:2] == b"MZ" else 0
+        return bool(at) and head[at:at + 4] == b"PE\0\0" and struct.unpack_from("<H", head, at + 4)[0] == 0x8664
+    except struct.error:
+        return False
+
+
+def take(path, folder):
+    """The player's own files: a zip with them anywhere inside, or one of the DLLs with the others beside it. All or nothing."""
+    try:
+        with zipfile.ZipFile(path) if path.lower().endswith(".zip") else contextlib.nullcontext() as z:
+            if z:
+                found = {i.filename.replace("\\", "/").split("/")[-1].lower(): i for i in z.infolist() if i.file_size <= MOST}
+            else:
+                near = os.path.dirname(path)
+                found = {n.lower(): os.path.join(near, n) for n in os.listdir(near)}
+            lacks = [n for n in FILES if n not in found]
+            if lacks:
+                raise ValueError(f"Not all files are there. Missing: {', '.join(lacks)}.")
+            if not z and os.path.samefile(near, folder):
+                return
+            try:
+                for name in FILES:
+                    with z.open(found[name]) if z else open(found[name], "rb") as src, open(os.path.join(folder, name + ".new"), "wb") as dst:
+                        head = src.read(4096)
+                        if not _is_dll(head):
+                            raise ValueError(f"{name} is not a 64-bit Windows DLL.")
+                        dst.write(head)
+                        shutil.copyfileobj(src, dst, 1024 * 1024)
+                for name in FILES:
+                    os.replace(os.path.join(folder, name + ".new"), os.path.join(folder, name))
+            finally:
+                for name in FILES:
+                    if os.path.exists(os.path.join(folder, name + ".new")):
+                        os.remove(os.path.join(folder, name + ".new"))
+    except zipfile.BadZipFile as e:
+        raise ValueError("This zip is damaged.") from e

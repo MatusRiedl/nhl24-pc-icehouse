@@ -22,7 +22,7 @@ What changed in each version, for players.
 - Rosters checked when the launcher opens and new ratings every Monday, if you switch them on. Nothing goes into your game until you say so.
 - A list of your last runs, with the log of a run that ended with an error.
 - A frame rate limit of 60, 90, 120 or 144, and a frame rate counter.
-- DLSS upscaling on NVIDIA RTX cards, and frame generation on RTX 40 and 50.
+- DLSS upscaling on NVIDIA RTX cards, and frame generation on RTX 40 and 50. NVIDIA's files are downloaded when you switch one on, or choose your own.
 - Game priority, more details in the log, and a list to change between several copies of the game.
 - DLSS 5 on NVIDIA RTX cards, experimental: with the file we provide, or your own.
 - A new player starts in full screen, at 1080p.

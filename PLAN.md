@@ -14,20 +14,21 @@ The approved plan and the research are in `docs/` on the owner's PC (not in git:
 - ICEHOUSE's four extra graphics switches stay hidden until we have that build and know their values.
 - ICEHOUSE's own tools and page run in a .NET 8 helper (`icehouse-engine.exe`), packed in the exe and unpacked on first use. It is tied to ICEHOUSE's launcher 2026-12-24 v5: `build_helper.ps1` stops for any other version.
 - Oodle (`oo2core_9_win64.dll`) is never packed. The player points to their own ICEHOUSE folder.
-- Our releases carry four files: `NHL-24-Icehouse-v<ver>.zip` (launcher updates), `NHL24-PC-v<ver>-icehouse.zip` (our build of nhl24pc, preferred over HajDEO's zip), its source, and `NHL24-NVIDIA-files-<n>.zip`.
-- DLSS and frame generation are in our build of the engine only (0.9.5.2). NVIDIA's files are never in git and are fetched when first switched on.
+- A release carries one file, `NHL-24-Icehouse.exe`, like Faceoff and Overtime (owner, 2026-12-24). The tag is its version. `packaging/release.py` uploads and publishes it.
+- The engine comes only from inside our exe: HajDEO's newer versions are not offered, a newer engine arrives with a newer launcher. Our changes to its source are in `engine/` as one patch (GPL).
+- DLSS and frame generation are in our build of the engine only (0.9.5.2). NVIDIA's files are never in git, on a release or in the exe: `NHL24-NVIDIA-files-1.zip` comes from Puck Peak's server (`/app/packs/`, checked by SHA-256) when first switched on, or the player picks their own on the Graphics tab.
 - ICEHOUSE's tools are corrected in memory by the helper (`helper/Fixes.cs`, `Originals.cs`, `Rollback.cs`); its files stay as they are. A save is all or nothing, undo ends exactly at the game's own files.
 - The player's own edits are kept in `roster-tools/my-edits.json` and go back after an update, except where the update moved the player elsewhere.
-- Our build of the engine is inside `NHL 24 Icehouse.exe` too, so the first set-up needs no download. Updates are still downloaded.
+- Our build of the engine is inside `NHL 24 Icehouse.exe` too, so the first set-up needs no download.
 - Top left: Puck Peak's app dock (NHL Legacy, NHL 19, NHL 27) from the shared kit. Both Discords and Ko-fi are in About on the Updates tab, not in the header (owner, 2026-12-24).
-- The program is `NHL 24 Icehouse.exe` with the owner's badge as icon; the release zip is `NHL-24-Icehouse-v<ver>.zip`. The logo in the window stays ICEHOUSE.
+- The program is `NHL 24 Icehouse.exe` with the owner's badge as icon. The logo in the window stays ICEHOUSE.
 - Dropdown lists are drawn in the page (`web/picker.js`): WebView2's own list window stayed invisible on the owner's PC.
 - The US game has English and French only, so the page offers only those for it.
 - Weekly ratings and the roster check on start are off until the player switches them on, and only look: nothing is written without a click.
 - Render resolution is left out: the game keeps drawing 1920x1080 whatever it is set to. The frame rate limit is in: 120 fps in a match at the right clock speed.
 - Weekly ratings are ICEHOUSE's with three changes of ours (`helper/Ratings.cs`): an age step, falls down to -8 instead of -6 and not slowed for men who play, calmer goalies. Tests: `docs/notes/ratings.md`.
 - Motion (clicks, slides, slight background): approved 2026-12-24, in `icehouse/web/motion.css` and `motion.js`, loaded by both pages. Different from `mockup/motion/`: a press lights up once, a new tab never starts from an empty page, and the background moves 30 times a second, only while the launcher is in front and no game runs.
-- DLSS 5: off at first, any RTX card. Its model is never in our zip: from Puck Peak's server (checked by SHA-256) or the player's own file, kept in `dlss5/` beside the exe.
+- DLSS 5: off at first, any RTX card. Its model is never in our exe: from Puck Peak's server (checked by SHA-256) or the player's own file, kept in `dlss5/` beside the exe.
 - A new player starts with full screen and 1080p (`config.FIRST`); settings that exist are never changed.
 - The page is changed in place (`patch` in `app.js`), and a pick shows at once (`usePick` in `ui.js`): making the page again was the second blink.
 - The owner's own exe is `run/NHL 24 Icehouse.exe`, with one Desktop shortcut. Each new build replaces that same file.
@@ -55,7 +56,7 @@ The approved plan and the research are in `docs/` on the owner's PC (not in git:
 **Engine and antivirus.** Microsoft Defender quarantines HajDEO's `NHL24-PC-v0.9.5.zip` as `Trojan:Win32/Suschil!rfn`. Most
 VirusTotal flags are on its `launcher.exe`, which we don't need. Not proven to be a false alarm. `packaging/build_engine.ps1`
 builds `nhl24.exe` from the same v0.9.5 source without `launcher.exe`; Defender finds nothing in it. The owner said yes
-to hosting our build (2026-12-24). It goes on our release with its licence and its full source (`packaging/zip_source.py`).
+to hosting our build (2026-12-24). It is inside our exe; its source is HajDEO's v0.9.5 plus `engine/`.
 Since our build is inside the exe, players no longer depend on that download for the first set-up. The release must not be marked pre-release: the launcher asks GitHub for the
 latest full release. The launcher never works around antivirus.
 

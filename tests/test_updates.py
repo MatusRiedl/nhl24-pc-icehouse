@@ -24,18 +24,11 @@ def own_release(server, files, tag="v9.0.0"):
     (server / "own.json").write_text(json.dumps({"tag_name": tag, "assets": assets}))
 
 
-def test_our_engine_build_comes_first(launcher, server, engine_zip, root):
-    assert download.ours() is None and download.latest()["name"] == "NHL24-PC-v0.9.5.zip"
-    own_release(server, {"NHL24-PC-v0.9.6-icehouse.zip": engine_zip.read_bytes()})
-    assert download.latest()["version"] == "0.9.6" and download.ours() is None
-    assert launcher.get_engine() == {}
-    wait(lambda: not launcher.state()["job"])
-    s = launcher.state()
-    assert s["problem"] is None and s["main_version"] == "0.9.6" and not s["engine_update"]
-
-
-def test_the_packed_engine_needs_no_download(launcher, root, engine_zip, tmp_path, monkeypatch):
-    """The first set-up takes our engine out of the exe, even offline; a newer one is still a download."""
+def test_only_the_engine_in_the_exe_is_used(launcher, server, root, engine_zip, tmp_path, monkeypatch):
+    """The set-up takes our engine out of the exe, even offline. A newer one of HajDEO's is neither offered nor downloaded, and
+    our release has nothing but the launcher."""
+    own_release(server, {"NHL-24-Icehouse.exe": b"MZ"})
+    assert download.ours()["version"] == "9.0.0" and download.latest()["name"] == "NHL24-PC-v0.9.5.zip"
     inside = tmp_path / "exe"
     inside.mkdir()
     shutil.copy(engine_zip, inside / "NHL24-PC-v0.9.4-icehouse.zip")
@@ -49,9 +42,11 @@ def test_the_packed_engine_needs_no_download(launcher, root, engine_zip, tmp_pat
     assert s["problem"] is None and s["main_version"] == "0.9.4" and os.listdir(inside) == ["NHL24-PC-v0.9.4-icehouse.zip"]
     monkeypatch.setenv("ICEHOUSE_RELEASES", online)
     monkeypatch.setenv("ICEHOUSE_OWN_RELEASES", online.replace("latest", "own"))
-    assert launcher.get_engine() == {}
+    assert launcher.check_engine() == {}
+    s = launcher.state()
+    assert s["newest"] == "0.9.4" and not s["engine_update"] and launcher.get_engine() == {}
     wait(lambda: not launcher.state()["job"])
-    assert launcher.state()["main_version"] == "0.9.5"
+    assert launcher.state()["main_version"] == "0.9.4"
 
 
 def test_a_newer_engine_in_the_exe_is_offered(ready, root, engine_zip, tmp_path, monkeypatch):
@@ -81,9 +76,7 @@ def test_links_open_only_our_pages(launcher, monkeypatch):
 
 
 def test_the_launcher_updates_itself(launcher, server, tmp_path, monkeypatch):
-    with zipfile.ZipFile(tmp_path / "new.zip", "w") as z:
-        z.writestr("NHL-24-Icehouse-v9.0.0/NHL 24 Icehouse.exe", "new")
-    own_release(server, {"NHL-24-Icehouse-v9.0.0.zip": (tmp_path / "new.zip").read_bytes()})
+    own_release(server, {"NHL-24-Icehouse.exe": b"MZ new"})
     assert launcher.check_engine() == {} and launcher.state()["own_update"] is None           # from source: never
     exe = tmp_path / "app" / "NHL 24 Icehouse.exe"
     exe.parent.mkdir()
@@ -95,9 +88,12 @@ def test_the_launcher_updates_itself(launcher, server, tmp_path, monkeypatch):
     assert launcher.state()["own_update"] == "9.0.0" and launcher.update_launcher() == {}
     wait(lambda: started)
     wait(lambda: not launcher.state()["job"])
-    assert exe.read_text() == "new" and (exe.parent / update.OLD).read_text() == "old" and launcher._closed.is_set()
+    assert exe.read_text() == "MZ new" and (exe.parent / update.OLD).read_text() == "old" and launcher._closed.is_set()
     update.tidy(str(exe.parent), 0)
     assert os.listdir(exe.parent) == ["NHL 24 Icehouse.exe"]
+    (tmp_path / "page.html").write_text("<html>")
+    with pytest.raises(ValueError):
+        update.beside(str(tmp_path / "page.html"), str(exe.parent))
 
 
 def test_an_update_that_cannot_start_puts_the_old_one_back(tmp_path):

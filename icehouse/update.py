@@ -7,9 +7,8 @@ import shutil
 import subprocess
 import sys
 import time
-import zipfile
 
-NAME, OLD, NEW = "NHL 24 Icehouse.exe", "NHL 24 Icehouse.old.exe", "NHL 24 Icehouse.new.exe"
+OLD, NEW = "NHL 24 Icehouse.old.exe", "NHL 24 Icehouse.new.exe"
 AGAIN = "ICEHOUSE_AGAIN"             # set for a launcher that this one started: it waits until this one is closed
 DETACHED = 0x00000008 | 0x00000200   # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
 
@@ -27,15 +26,13 @@ def me():
     return os.path.abspath(sys.executable)
 
 
-def unpack(zip_path, folder):
-    """The exe of a checked download, beside the running one."""
+def beside(path, folder):
+    """Move a checked download beside the running exe; returns its new path."""
+    with open(path, "rb") as f:
+        if f.read(2) != b"MZ":
+            raise ValueError("The download is not a Windows program.")
     new = os.path.join(folder, NEW)
-    with zipfile.ZipFile(zip_path) as z:
-        inside = next((i for i in z.infolist() if i.filename.replace("\\", "/").split("/")[-1].lower() == NAME.lower()), None)
-        if inside is None:
-            raise ValueError("The download has no NHL 24 Icehouse.exe.")
-        with z.open(inside) as src, open(new, "wb") as dst:
-            shutil.copyfileobj(src, dst, 1024 * 1024)
+    shutil.move(path, new)
     return new
 
 

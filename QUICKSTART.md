@@ -1,6 +1,6 @@
 ICEHOUSE: NHL 24 on PC
 
-1. Put NHL 24 Icehouse.exe in a folder of its own on a drive with about 45 GB free, such as D:\Games\ICEHOUSE.
+1. Put NHL-24-Icehouse.exe in a folder of its own on a drive with about 45 GB free, such as D:\Games\ICEHOUSE.
 2. Start it and press "Choose PKG folder". Pick the folder with your NHL 24 base game and the 1.60 update.
    They can be PKG files or inside a zip, 7z or rar.
 3. Wait until it says "Ready to play", then press "Play NHL 24".
