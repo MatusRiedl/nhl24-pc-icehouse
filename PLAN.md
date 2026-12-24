@@ -3,7 +3,7 @@
 The approved plan and the research are in `docs/` on the owner's PC (not in git: they hold local paths).
 
 ## Decisions
-- Name ICEHOUSE, "Made together with Puck Peak". Cyan look, from `mockup/` (the reference for the tabs not built yet; its three-step first run is out of date, the real page has one step).
+- Name ICEHOUSE, "Made together with Puck Peak". Cyan look, from `mockup/` (its three-step first run is out of date, the real page has one step).
 - Python, pywebview and PyInstaller; plain HTML, CSS and JS. The page keeps no facts: it draws `api.state()`.
 - nhl24pc is the main engine and always the one that unpacks PKGs. Players can add ICEHOUSE's build or shadPS4.
 - One choice in the first run: the PKG folder. 1.60 is needed before Play.
@@ -12,32 +12,34 @@ The approved plan and the research are in `docs/` on the owner's PC (not in git:
 - Nothing is written while any engine runs. Unknown keys in the engine's `config.json` stay.
 - An added engine without its own `user\config.json` keeps its settings to itself: the shared shadPS4 folder is never written.
 - ICEHOUSE's four extra graphics switches stay hidden until we have that build and know their values.
-- IceHouse's own tools come in through a .NET 8 helper around `NHL27Kit.Core.dll` (milestone 3 is the go/no-go).
+- ICEHOUSE's own tools and page run in a .NET 8 helper (`icehouse-engine.exe`), packed in the exe and unpacked on first use. It is tied to ICEHOUSE's launcher 2026-12-24 v5: `build_helper.ps1` stops for any other version.
+- Oodle (`oo2core_9_win64.dll`) is never packed. The player points to their own ICEHOUSE folder.
+- Our releases carry two files: `ICEHOUSE-v<ver>.zip` (launcher updates) and `NHL24-PC-v<ver>-icehouse.zip` (our build of nhl24pc, preferred over HajDEO's zip).
+- The US game has English and French only, so the page offers only those for it.
+- A custom roster made in the game hides roster edits: the page says so and can set it aside after a backup.
 
 ## Status (2026-12-24)
 | # | Milestone | Status |
 |---|---|---|
-| 0 | Repository | Local commit done. GitHub repository not made yet |
-| 1 | Window, engine download, PKG folder to ready | Built, tested with a stand-in engine. Real PKGs installed to 1.60 on 2026-12-24 with our own engine build; the engine download is blocked by Defender |
-| 2 | Play: engines, launch, settings, backups, crash notice | Built, tested with stand-ins. No real launch yet |
-| 3 | Go/no-go for the IceHouse helper | Not started, needs the .NET 8 SDK |
-| 4 | Roster, Lines, Ratings, Updates | Pages say "not in this version yet" |
-| 5 | Graphics and Controls | Graphics built, not checked in the game. Controls not started |
-| 6 | Packaging, launcher updates, report, licences | Build script only |
-| 7 | Release | Not started |
+| 0 | Repository | Local commits. The GitHub repository is not made yet |
+| 1 | Window, engine download, PKG folder to ready | Done with the real PKGs. The packed exe installed our engine zip from a local stand-in for our releases page |
+| 2 | Play: engines, launch, settings, backups, crash notice | Works with nhl24pc in the real game. ICEHOUSE's build and shadPS4 only with stand-ins: we have no copy |
+| 3 | Go/no-go for the ICEHOUSE helper | Go |
+| 4 | Roster, Lines, Ratings, Updates | Number and line change seen in the game, undo gives identical files. Ratings and roster updates read back from the files on a copy, not looked at in the game |
+| 5 | Graphics and Controls | Display mode, window size, FSR, sharpening, smooth menus (30 or 60 fps), shader cache, language and a changed key seen to work. PS4 Pro mode gives a black screen and HDR is untested, so both are hidden unless already on. VSync and stable mode: the game runs with VSync on, no difference measured; stable mode not tried. One player for all pads, motion and stick dead zones need a controller: not tried |
+| 6 | Packaging, launcher updates, report, licences | Built. Tabs, report, self-update and Play checked with the packed exe on this PC. Not tried on a clean PC |
+| 7 | Release | Waits for the owner |
 
 **Engine and antivirus.** Microsoft Defender quarantines HajDEO's `NHL24-PC-v0.9.5.zip` as `Trojan:Win32/Suschil!rfn`. Most
 VirusTotal flags are on its `launcher.exe`, which we don't need. Not proven to be a false alarm. `packaging/build_engine.ps1`
-builds `nhl24.exe` from the same v0.9.5 source without `launcher.exe`; Defender (same signatures, 1.467.149.0) finds nothing.
-The launcher still downloads HajDEO's zip, so **players are still blocked** until it gets a clean download: either
-HajDEO publishes one, or we host our build (GPL 2.0: with its licence and the source link). The launcher never works around antivirus.
+builds `nhl24.exe` from the same v0.9.5 source without `launcher.exe`; Defender finds nothing in it. **Players stay blocked
+until our build is on our public Releases page** (GPL 2.0: with its licence and the source link) or HajDEO publishes a clean
+zip. The launcher never works around antivirus.
 
-Open: which exit code nhl24pc gives when its window is closed (the crash notice depends on it); copying saves between
-engines (planned, not built); PKG or launcher folders with letters outside the PC's own code page (nhl24pc may not
-open them); Faceoff's blank-window guard (RTSS); the licence of this repository; Discord and Ko-fi links; app icon.
+Open: the licence of this repository; Discord and Ko-fi links; app icon; replacing Oodle; the European version; PKG or
+launcher folders with letters outside the PC's own code page.
 
 ## Next steps
-1. Make the private GitHub repository and push.
-2. First real launch of the installed game, with the engine built here.
-3. Decide where players get a clean engine (see above), and point the launcher at it.
-4. .NET 8 SDK and the small helper test (milestone 3).
+1. Owner: make the empty private repository `nhl24-pc-icehouse` on GitHub, then push.
+2. Owner: say whether we may host our engine build. Then a 0.1.0 pre-release, tried on a clean PC.
+3. Get ICEHOUSE's build and try it; send ICEHOUSE the three bugs we corrected.

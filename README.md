@@ -40,7 +40,7 @@ More in [QUICKSTART](QUICKSTART.md).
 **Play**
 - 🎮 Your choice of engine: nhl24pc, ICEHOUSE's build, or a shadPS4 emulator you have
 - 💾 Your saves are backed up before every Play. Put any of the newest 10 back, or copy them to another engine
-- 🖥️ Display mode, window size, FSR, sharpening, HDR, VSync and more on one page
+- 🖥️ Display mode, window size, FSR, sharpening, VSync and more on one page
 - ⌨️ Every key, and the dead zone of both sticks
 
 ## ⚠️ Known issues
