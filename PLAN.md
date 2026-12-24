@@ -63,7 +63,7 @@ Open: the licence of this repository; replacing Oodle; the European version; PKG
 launcher folders with letters outside the PC's own code page.
 
 ## Next steps
-1. Put the new text and file names (engine 0.9.5.2) into the draft release on GitHub: it still has the old ones. Owner: add the four files, then make the repository public and press Publish.
+1. The draft release on GitHub has the new text (engine 0.9.5.2) but no files yet. Owner: add the four files listed in `docs/notes/release-0.1.0.md.files.txt`, then make the repository public and press Publish.
 2. After that: first start from the public release on a clean PC, up to Ready to play.
 3. If wanted: Puck Peak's league translation for AHL, junior and European players, and one nightly ratings file from puckpeak.com.
 4. Ask ICEHOUSE for: their nhl24 build, the mod files behind their unused mod switches, what the Stats tab should show, a Discord application id. Send them the bugs we corrected (listed in `helper/Fixes.cs`, `Originals.cs` and `Rollback.cs`). Gaps: `docs/notes/icehouse-gaps.md`.
