@@ -38,12 +38,15 @@ def read_json(path):
 
 
 def write_json(path, data):
+    write_text(path, json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+
+
+def write_text(path, text):
     """Through a temporary file, so a crash never leaves half a file."""
     tmp = f"{path}.{os.getpid()}.tmp"
     try:
         with open(tmp, "w", encoding="utf-8", newline="\n") as f:
-            json.dump(data, f, indent=2, ensure_ascii=False)
-            f.write("\n")
+            f.write(text)
         _patient(lambda: os.replace(tmp, path))
     except BaseException:
         try:

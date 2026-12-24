@@ -16,6 +16,35 @@ const esc = (x) => String(x ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(
   $('#deco').innerHTML = d;
 }
 
+// ---- keys: the engine's names for them (icehouse/controls.py)
+const BUTTONS = [["cross", "Cross"], ["circle", "Circle"], ["square", "Square"], ["triangle", "Triangle"], ["l1", "L1"], ["r1", "R1"], ["l2", "L2"], ["r2", "R2"], ["l3", "L3"], ["r3", "R3"], ["options", "Options"], ["touchpad_center", "Touchpad"], ["axis_left_y_minus", "Left stick up"], ["axis_right_y_minus", "Right stick up"], ["axis_left_y_plus", "Left stick down"], ["axis_right_y_plus", "Right stick down"], ["axis_left_x_minus", "Left stick left"], ["axis_right_x_minus", "Right stick left"], ["axis_left_x_plus", "Left stick right"], ["axis_right_x_plus", "Right stick right"], ["pad_up", "D-pad up"], ["pad_down", "D-pad down"], ["pad_left", "D-pad left"], ["pad_right", "D-pad right"]];
+const NAMED = { Enter: 'enter', Backspace: 'backspace', ' ': 'space', Tab: 'tab', CapsLock: 'capslock', ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Delete: 'delete', Insert: 'insert', Home: 'home', End: 'end', PageUp: 'pgup', PageDown: 'pgdown',
+  '`': 'grave', '-': 'minus', '=': 'equals', '[': 'lbracket', ']': 'rbracket', '\\': 'backslash', ';': 'semicolon', "'": 'apostrophe', ',': 'comma', '.': 'period', '/': 'slash' };
+const BY_CODE = { ShiftLeft: 'lshift', ShiftRight: 'rshift', ControlLeft: 'lctrl', ControlRight: 'rctrl', AltLeft: 'lalt', AltRight: 'ralt', NumpadDecimal: 'kpperiod', NumpadDivide: 'kpslash', NumpadMultiply: 'kpasterisk', NumpadSubtract: 'kpminus', NumpadAdd: 'kpplus', NumpadEnter: 'kpenter' };
+const SHOWN = { pgup: 'Page Up', pgdown: 'Page Down', capslock: 'Caps Lock', lshift: 'Left Shift', rshift: 'Right Shift', lctrl: 'Left Ctrl', rctrl: 'Right Ctrl', lalt: 'Left Alt', ralt: 'Right Alt', grave: '`', minus: '-', equals: '=', lbracket: '[', rbracket: ']', backslash: '\\', semicolon: ';', apostrophe: "'", comma: ',', period: '.', slash: '/', leftbutton: 'Left click', rightbutton: 'Right click', middlebutton: 'Middle click' };
+const keyName = (k) => k.split(',').map((x) => SHOWN[x] || (/^kp/.test(x) ? 'Num ' + ({ kpperiod: '.', kpslash: '/', kpasterisk: '*', kpminus: '-', kpplus: '+', kpenter: 'Enter' }[x] || x.slice(2)) : x[0].toUpperCase() + x.slice(1))).join(' + ');
+const engineKey = (e) => BY_CODE[e.code] || (/^Numpad\d$/.test(e.code) ? 'kp' + e.code.slice(6) : NAMED[e.key] || (/^([a-z0-9]|F\d+)$/i.test(e.key) ? e.key.toLowerCase() : null));
+let waitKey = null, padName = '';
+addEventListener('keydown', async (e) => {
+  if (!waitKey) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  const button = waitKey, key = engineKey(e); waitKey = null;
+  if (e.key === 'Escape') return draw(true);
+  if (!key) { say('The game engine doesn\'t know this key. Pick another one.', true); return draw(true); }
+  const r = await call('set_key', button, key); if (!r.error) say(`${BUTTONS.find((b) => b[0] === button)[1]} is on ${keyName(key)}`);
+}, true);
+addEventListener('blur', () => { if (waitKey) { waitKey = null; draw(true); } });
+{ // L1 and R1 change the tab while the launcher is in front
+  let down = [false, false];
+  setInterval(() => {
+    const pads = [...navigator.getGamepads()].filter((p) => p && p.connected), name = pads.length ? pads[0].id.replace(/\s*\(.*$/, '') : '';
+    if (name !== padName) { padName = name; if (S) draw(true); }
+    const now = [4, 5].map((b) => pads.some((p) => p.buttons[b]?.pressed)), hit = now.map((v, i) => v && !down[i]); down = now;
+    if (!S || S.running || waitKey || !document.hasFocus() || !$('#modal').hidden || !(hit[0] || hit[1])) return;
+    const at = TABS.findIndex((t) => t[0] === tab); tab = TABS[(at + (hit[1] ? 1 : -1) + TABS.length) % TABS.length][0]; draw(true);
+  }, 60);
+}
+
 // ---- words
 const gb = (b) => `${(b / 1024 ** 3).toFixed(1)} GB`;
 const size = (b) => b >= 1024 ** 3 ? gb(b) : `${Math.round(b / 1024 ** 2)} MB`;
@@ -33,7 +62,8 @@ const seg = (name, opts, on, dis) => `<div class="seg" role="group">${opts.map((
 const set = (b, small, ctl) => `<div class="set"><div><b>${b}</b>${small ? `<small>${small}</small>` : ''}</div>${ctl}</div>`;
 const tg = (attr, on, name, dis) => `<button class="tg${on ? ' on' : ''}" role="switch" aria-label="${name}" aria-checked="${!!on}" ${attr}${dis ? ' disabled' : ''}></button>`;
 const pref = (name, b, small) => set(b, small, tg(`data-pref="${name}"`, S[name], b));
-const lock = () => S.running || !!S.job || !S.engine.installed;
+const held = () => S.running || !!S.job || S.tools.busy;
+const lock = () => held() || !S.engine.installed;
 const sw = (name, b, small) => !S.engine.settings || S.engine.lacks.includes(name) ? '' : set(b, small, tg(`data-switch="${name}"`, S.engine.settings[name], b, lock()));
 const card = (t, r, body, cls = '') => `<section class="card ${cls}"><div class="head"><h2>${t}</h2>${r ? `<span class="r">${r}</span>` : ''}</div>${body}</section>`;
 const kv = (a, b) => `<div class="kv"><span>${a}</span><b>${b}</b></div>`;
@@ -70,11 +100,11 @@ function setup() {
 
 function play() {
   if (!ready()) return setup();
-  const e = S.engine, s = e.settings, r = S.last_run, crash = !S.running && r && r.code !== 0, dis = S.running || !!S.job;
+  const e = S.engine, s = e.settings, r = S.last_run, crash = !S.running && r && r.code !== 0, dis = held();
   const items = [['Your game', 'Graphics', !s ? 'Set in the engine itself.' : `${SIZES.some((x) => x[0] === s.size) ? s.size : esc(s.size)}, ${DISPLAY.find((x) => x[0] === s.display)[1].toLowerCase()}, FSR ${s.fsr ? 'on' : 'off'}.`, 'data-go="gfx"'],
     ['', 'Restore a save', S.backups.length ? `${S.backups.length} backups. The newest: ${esc(when(S.backups[0]))}.` : 'No backups yet. Play makes one each time.', 'data-act="restore"'],
     ['', 'Engine and updates', S.engine_update ? `nhl24pc v${esc(S.newest)} is out.` : 'The game engine and this launcher.', 'data-go="updates"'],
-    ['ICEHOUSE tools', 'Rosters, lines, ratings', 'Not in this version yet.', 'data-go="roster"']];
+    ['ICEHOUSE tools', 'Rosters and lines', S.tools.unsaved ? `${S.tools.unsaved} edits are not in the game yet.` : 'Trades, numbers, ratings, X-Factors and every line.', 'data-go="roster"'], ['', 'Real ratings', 'Player ratings from this week\'s real NHL games.', 'data-go="ratings"']];
   const list = S.engines.filter((x) => x.installed || x.id === e.id);
   const notice = S.problem ? `<div class="notice bad"><span>${esc(S.problem)}</span></div>`
     : crash ? `<div class="notice"><span>NHL 24 closed with an error after ${span(r.seconds)}.</span>${act('open', 'View log', 'btn s push', false, 'log')}</div>`
@@ -93,12 +123,43 @@ function play() {
 }
 
 const soon = (title, text) => `<div class="page"><section class="card soon"><h2>${title}</h2><p>${text}</p><p>This part is not in version ${esc(S.version)} yet. It will be in a later one.</p></section></div>`;
+// ICEHOUSE's own tabs run in a frame beside this page (tools/). Until they are ready, this card stands in its place.
+const TOOLS = ['roster', 'lines', 'ratings', 'updates'];
+const open = () => S.tools.state === 'ready';
+function closed(title) {
+  const t = S.tools, [text, button] = S.running ? ['NHL 24 is running. Close it to change rosters, lines or ratings.', '']
+    : t.need === 'game' ? ['Set up the game first: these tools read and change its roster files.', '<button class="btn main" data-go="play">Go to Play</button>']
+    : t.need === 'name' ? [`Your game is in ${esc(S.game_dir)}. ICEHOUSE's tools need that folder to be called "game". Rename it, then choose it again.`, act('choose_game', 'Choose the game folder', 'btn main')]
+    : t.need === 'exe' ? ['This copy of ICEHOUSE came without the roster tools.', '']
+    : t.need === 'oodle' ? ["NHL 24's roster files are packed with Oodle, a library we may not give out. Your own ICEHOUSE roster launcher has it (oo2core_9_win64.dll). Choose the folder of that launcher once.", act('choose_oodle', 'Choose ICEHOUSE folder', 'btn main')]
+    : t.state === 'failed' ? [`ICEHOUSE's tools stopped: ${esc(t.text)}`, act('tools_open', 'Start them again', 'btn main')]
+    : S.job ? ['Something is still being installed. The tools open when it is done.', ''] : ["Starting ICEHOUSE's tools. This takes a few seconds.", ''];
+  return `<section class="card soon"><h2>${title}</h2><p>${text}</p>${button}</section>`;
+}
+let opening = false, toolStatus = null;
+async function tools() {                                    // start them when one of their tabs is on, show the frame when they run
+  const want = TOOLS.includes(tab), on = want && open(), work = $('#work');
+  if (want && S.tools.state === 'off' && !S.tools.need && !held() && !opening) { opening = true; call('tools_open').finally(() => { opening = false; }); }
+  if (on && !$('#tools')) { const f = document.createElement('iframe'); f.id = 'tools'; f.title = 'ICEHOUSE roster tools'; f.src = 'tools/index.html'; f.onload = () => tools(); work.append(f); }
+  const f = $('#tools'); work.className = 'work' + (on ? (tab === 'updates' ? ' split' : ' tools') : '');
+  const show = f?.contentWindow?.show; if (show && f.dataset.tab !== String(on && tab)) { f.dataset.tab = on && tab; show(on ? tab : null); if (on) f.focus(); }
+}
+addEventListener('message', (e) => {
+  if (e.source !== $('#tools')?.contentWindow || !e.data) return;
+  if (e.data.icehouse === 'say') say(e.data.text, e.data.bad);
+  if (e.data.icehouse === 'status') { toolStatus = e.data.status || { text: '' }; if (S) top(); }
+});
 const P = {
   play,
-  roster: () => soon('Roster', 'Move players between teams and edit ratings, X-Factors, numbers and letters, with ICEHOUSE\'s tools.'),
-  lines: () => soon('Lines', 'Set every team\'s lines, or start from its latest real game.'),
-  ratings: () => soon('Ratings', 'Weekly ratings from real NHL games, worked out by ICEHOUSE.'),
-  ctl: () => soon('Controls', 'Change the keyboard keys and controller settings. Until then: controllers work as they are, and the keys are in the engine\'s own launcher.'),
+  roster: () => `<div class="page">${closed('Roster')}</div>`, lines: () => `<div class="page">${closed('Lines')}</div>`, ratings: () => `<div class="page">${closed('Ratings')}</div>`,
+  ctl() {
+    const e = S.engine, k = S.keys, dis = lock();
+    if (!e.installed) return soon('Controls', 'Set up the game first: the keys belong to the game engine.');
+    if (!k) return `<div class="page"><section class="card soon"><h2>Controls</h2><p>${esc(e.name)} has no key file that ICEHOUSE may change. It makes one in a user folder beside its exe on its first start; until then, change the keys in the engine itself.</p></section></div>`;
+    const dead = (side, name) => set(name, 'Higher ignores small stick movement', `<div class="row"><input type="range" data-dead="${side}" min="1" max="60" value="${k.dead[side]}" style="--f:${(k.dead[side] - 1) / .59}%" aria-label="${name}"${dis ? ' disabled' : ''}><b style="width:30px;text-align:right">${k.dead[side]}</b></div>`);
+    return `<div class="page p-ctl"><section class="card"><div class="head"><h2>Keyboard</h2><span class="r">${S.running ? 'Close NHL 24 to change these' : 'Click a button, then press a key'}</span></div><div class="scroll"><div class="keys">${BUTTONS.map(([id, n]) => `<button class="key${id === waitKey ? ' on' : ''}" data-key="${id}"${dis ? ' disabled' : ''}><span>${n}</span><kbd>${id === waitKey ? 'Press a key' : k.keys[id].map(keyName).join(' or ') || 'None'}</kbd></button>`).join('')}</div></div><div class="foot"><span class="hint">A key that is taken changes places. Escape stops.</span>${act('reset_keys', 'Back to defaults', 'btn push', dis)}</div></section>
+      <div class="col">${card('Controller', padName ? '<b class="ok">Connected</b>' : '', `<p class="pp">${padName ? esc(padName) + '. ' : 'Connect a controller and press a button. '}DualSense, DualShock 4 and Xbox controllers work as they are. In this launcher, L1 and R1 change the tab.</p>${sw('one_player', 'All controllers are player 1', 'Swap pads without a new profile')}${sw('motion', 'Motion controls', 'Sends the controller\'s movement to the game')}${dead('left', 'Left stick dead zone')}${dead('right', 'Right stick dead zone')}`)}</div></div>`;
+  },
   gfx() {
     const e = S.engine, s = e.settings, dis = lock();
     if (e.installed && !s) return `<div class="page"><section class="card soon"><h2>Graphics</h2><p>${esc(e.name)} has no settings file of its own yet, so ICEHOUSE leaves its settings alone. Change them in the engine itself.</p><p>If it keeps a user folder beside its exe, they appear here after its first start.</p></section></div>`;
@@ -109,29 +170,32 @@ const P = {
       ${e.lacks.includes('stable') ? '' : card('If something is wrong', '', pref('stable', 'Stable mode', 'Waits for the graphics card; a little slower, fewer rare crashes'))}</div></div>`;
   },
   updates() {
-    const dis = S.running || !!S.job;
+    const dis = held();
     const eng = !S.main_installed ? ['Not installed', act('get_engine', 'Install', 'btn s', dis)]
       : S.engine_update ? [`v${esc(S.newest)} is out${S.main_version ? `, you have v${esc(S.main_version)}` : ''}`, act('get_engine', 'Update', 'btn main', dis)]
       : [`${S.main_version ? `v${esc(S.main_version)}, ` : ''}${S.newest ? 'up to date' : 'could not check'}`, act('check_engine', 'Check again', 'btn s', dis)];
-    return `<div class="page p-updates"><div class="col">${card('Programs', '', set('nhl24pc by HajDEO', eng[0], eng[1]) + set('ICEHOUSE launcher', `Version ${esc(S.version)}, in development`, '') + (S.job ? `<p class="pp">${esc(S.job.text)}${share(S.job) === null ? '' : `, ${share(S.job)}%`}</p>` : S.problem ? `<p class="pp err">${esc(S.problem)}</p>` : '<p class="pp">An update keeps your saves, settings and keys.</p>'))}</div>
-      ${card('Credits', '', '<p class="pp">Rosters, lines and ratings by ICEHOUSE. Launcher by Puck Peak. The game engine is nhl24pc by HajDEO, built on shadPS4 (GPL-2.0). ICEHOUSE starts it as a separate program.</p><p class="pp">Not affiliated with EA SPORTS or the NHL. You need your own copy of NHL 24.</p>')}</div>`;
+    return `<div class="page p-updates"><div class="col">${card('Programs', '', set('nhl24pc by HajDEO', eng[0], eng[1]) + set('ICEHOUSE launcher', `Version ${esc(S.version)}, in development`, '') + (S.job ? `<p class="pp">${esc(S.job.text)}${share(S.job) === null ? '' : `, ${share(S.job)}%`}</p>` : S.problem ? `<p class="pp err">${esc(S.problem)}</p>` : '<p class="pp">An update keeps your saves, settings and keys.</p>'))}
+      ${card('Credits', '', '<p class="pp">Rosters, lines and ratings by ICEHOUSE. Launcher by Puck Peak. The game engine is nhl24pc by HajDEO, built on shadPS4 (GPL-2.0). ICEHOUSE starts it as a separate program.</p><p class="pp">Not affiliated with EA SPORTS or the NHL. You need your own copy of NHL 24.</p>')}</div>${open() ? '<div></div>' : closed('Roster updates')}</div>`;
   },
 };
 
 // ---- drawing: the page is made again only when something on it changed
 function top() {
-  const j = S.job, run = S.running, b = $('#play'), p = j ? share(j) : null, off = !ready() || !S.engine.installed || j || run;
+  const j = S.job, run = S.running, b = $('#play'), p = j ? share(j) : null, off = !ready() || !S.engine.installed || held();
   b.disabled = !!off; b.className = 'play' + (run ? ' running' : '');
   b.innerHTML = run ? `Playing${S.mine ? ' ' + clock(S.elapsed) : ''}` : j ? `Installing${p === null ? '' : ` ${p}%`}` : `${off ? '' : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3l15 9-15 9z"/></svg>'}Play NHL 24`;
   $('#gamever').textContent = S.game ? `${S.game.id}, version ${S.game.version}` : 'Not installed yet';
   $('#ver').textContent = `ICEHOUSE ${S.version}`;
-  $('#status').innerHTML = note ? `<span class="${note.bad ? 'err' : 'ok'}">${esc(note.text)}</span>` : run ? '<b class="ok">NHL 24 is running.</b> Close it to change saves, settings or the engine.'
+  $('#status').innerHTML = note ? `<span class="${note.bad ? 'err' : 'ok'}">${esc(note.text)}</span>` : TOOLS.includes(tab) && open() && toolStatus?.text ? `<span class="${{ bad: 'err', error: 'err', caution: 'warn', warning: 'warn', good: 'ok' }[toolStatus.tone] || ''}">${esc(toolStatus.text)}</span>`
+    : S.tools.busy ? 'ICEHOUSE is changing the rosters in your game'
+    : run ? '<b class="ok">NHL 24 is running.</b> Close it to change saves, settings or the engine.'
     : j ? `${esc(j.text)}${j.total ? `: ${size(j.done)} of ${size(j.total)}` : ''}` : S.problem ? `<span class="err">${esc(S.problem)}</span>` : S.waiting ? 'Waiting for the 1.60 update in your PKG folder'
     : !ready() ? 'Choose the folder with your PKGs to start' : !S.engine.installed ? '<span class="warn">The engine is not installed</span>' : '<b class="ok">✓ Ready to play</b>';
 }
 function draw(force) {
   if (!S) return;
-  top();
+  if (waitKey && (tab !== 'ctl' || lock())) waitKey = null;
+  top(); tools();
   const { elapsed, ...rest } = S, key = JSON.stringify([tab, rest]);
   if (key === shown && !force) return;
   if (!force && document.activeElement && document.activeElement.matches('main select, main input[type=range]')) return;   // not under the player's hand
@@ -158,7 +222,7 @@ async function call(name, ...args) {
   await refresh(true);
   return r || {};
 }
-const DONE = { backup_now: 'Your saves are backed up', check_engine: 'Checked', restore: 'The save is back' };
+const DONE = { backup_now: 'Your saves are backed up', reset_keys: 'The keys are back to the defaults', check_engine: 'Checked', restore: 'The save is back' };
 async function doAct(name, value) {
   if (name === 'restore') return restoreBox();
   const r = await (name === 'open' ? call('open', value) : call(name));
@@ -172,7 +236,7 @@ function box(title, body, buttons) {
 }
 function closeBox() { $('#modal').hidden = true; $('#modal').innerHTML = ''; if (back?.isConnected) back.focus(); }
 function restoreBox() {
-  const dis = S.running || !!S.job;
+  const dis = held();
   box('Restore a save', S.backups.length ? `<p>These saves replace the ones you have now. Yours are backed up first, so you can go back.</p><div class="scroll">${S.backups.map((n) => set(esc(when(n)), '', `<button class="btn s" data-restore="${esc(n)}"${dis ? ' disabled' : ''}>Restore</button>`)).join('')}</div>`
     : '<p>There are no backups for this engine yet. ICEHOUSE makes one each time you press Play.</p>', '');
 }
@@ -189,7 +253,8 @@ addEventListener('click', async (e) => {
   if ('close' in d) return closeBox();
   if ('playyes' in d) { closeBox(); return start(true); }
   if (d.restore) { closeBox(); const r = await call('restore', d.restore); if (!r.error) say(DONE.restore); return; }
-  if (d.go) { tab = d.go; return draw(true); }
+  if (d.key) { waitKey = waitKey === d.key ? null : d.key; return draw(true); }
+  if (d.go) { waitKey = null; tab = d.go; return draw(true); }
   if (d.act) return doAct(d.act, d.value);
   if (d.set) return call('set_engine', d.set, d.value);
   if (d.switch) return call('set_engine', d.switch, !t.classList.contains('on'));
@@ -199,6 +264,7 @@ addEventListener('change', async (e) => {
   const t = e.target, v = t.value; t.blur();
   if (t.id === 'language') return call('set_engine', 'language', v);
   if (t.id === 'sharpen') return call('set_engine', 'sharpen', +v);
+  if (t.dataset.dead) return call('set_dead', t.dataset.dead, +v);
   if (t.id !== 'engine') return;
   if (v === '+get') return call('get_engine');
   if (v !== '+add') return call('pick_engine', v);
@@ -206,7 +272,7 @@ addEventListener('change', async (e) => {
   box('Add an engine', "<p>Play with another engine you have: ICEHOUSE's own build or a shadPS4 emulator. It stays where it is, and its saves and settings stay its own.</p>", '<button class="btn main" data-add="0">Choose its folder</button><button class="btn" data-add="1">Choose its exe</button>');
 });
 addEventListener('click', (e) => { const t = e.target.closest('[data-add]'); if (t) { closeBox(); call('add_engine', t.dataset.add === '1'); } });
-addEventListener('input', (e) => { if (e.target.type === 'range') { e.target.style.setProperty('--f', e.target.value + '%'); e.target.nextElementSibling.textContent = e.target.value + '%'; } });
+addEventListener('input', (e) => { if (e.target.type === 'range') { const r = e.target, unit = r.dataset.dead ? '' : '%'; r.style.setProperty('--f', 100 * (r.value - r.min) / (r.max - r.min) + '%'); r.nextElementSibling.textContent = r.value + unit; } });
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#modal').hidden) closeBox(); });
 for (const kind of ['mouseover', 'focusin']) addEventListener(kind, (e) => { const m = e.target.closest?.('.mi'); if (m && +m.dataset.menu !== menu) { menu = +m.dataset.menu; document.querySelectorAll('.mi').forEach((x) => x.classList.toggle('on', x === m)); } });
 const begin = () => { refresh(true); setInterval(() => refresh().catch(() => {}), 1000); };

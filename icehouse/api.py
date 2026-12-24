@@ -1,15 +1,17 @@
 """What the page can ask for. Every public method here is callable from the page and returns plain JSON values.
 
 Answers to a click are {} when it worked, {"error": text} or {"ask": text} (call again with yes=True)."""
+import contextlib
 import functools
 import os
 import threading
 import urllib.error
 
-from . import __version__, config, download, engines, home, install, launch, pc, saves
+from . import __version__, config, controls, download, engines, home, install, launch, pc, roster, saves
 
 RUNNING = "NHL 24 is running. Close it first."
 BUSY = "Something is still being installed."
+WRITING = "ICEHOUSE is still changing the rosters in your game. Wait until it is done."
 WATCH_S = 5                          # how often to look for a missing update in the player's PKG folder
 
 
@@ -28,6 +30,16 @@ def _said(e):
     return f"Something went wrong: {e or type(e).__name__}"
 
 
+def _edits(n):
+    return "1 roster edit that is" if n == 1 else f"{n} roster edits that are"
+
+
+def _box(text, kind):
+    """A Windows message, for when the page can't show one (the window is closing). Answers 6 for Yes."""
+    import ctypes
+    return ctypes.windll.user32.MessageBoxW(None, text, "ICEHOUSE", kind | 0x10000)
+
+
 def _answer(fn):
     """A click never throws into the page."""
     @functools.wraps(fn)
@@ -44,6 +56,7 @@ class Api:
         self._root = root or home()
         self._window = None
         self._game = launch.Game(self._root, self._ended)
+        self._tools = roster.Tools(self._root)
         self._lock = threading.RLock()
         self._job = None                 # {"kind", "text", "done", "total"} while one runs
         self._cancel = threading.Event()
@@ -63,6 +76,15 @@ class Api:
     def _finish(self):
         self._closed.set()
         self._stop_job()
+        self._tools.stop(roster.ANSWER_S)          # a write that has begun is finished first
+
+    def _may_close(self):
+        """The player closes the window. Not in the middle of a write, and unsaved roster edits are asked about."""
+        if self._tools.writing:
+            _box(WRITING, 0x30)
+            return False
+        n = self._tools.unsaved()
+        return not n or _box(f"You have {_edits(n)} not in the game yet. Close ICEHOUSE and lose them?", 0x34) == 6
 
     def _look(self):
         self._pc = pc.read()
@@ -86,6 +108,8 @@ class Api:
             raise ValueError(RUNNING)
         if self._job:
             raise ValueError(BUSY)
+        if self._tools.busy():
+            raise ValueError(WRITING)
 
     # ---- the page's picture of everything
     def state(self):
@@ -104,6 +128,7 @@ class Api:
             "waiting": bool(have and not have["ready"] and prefs.get("pkgs") and not self._job),
             "engine": {**engine, "settings": config.read_engine(settings) if settings else None,
                        "user": user, "shared": engine["installed"] and not engines.beside(engine)},
+            "keys": controls.read(engines.keys_file(engine)) if settings and engine["installed"] else None,
             "engines": engines.listing(self._root), "main_installed": main["installed"], "main_version": main["version"],
             "newest": newest and newest["version"],
             "engine_update": bool(newest and main["installed"] and main["version"] != newest["version"]),
@@ -112,12 +137,14 @@ class Api:
             "last_run": prefs.get("last_run"), "played": prefs.get("played") or 0,
             "backup": bool(prefs["backup"]), "hide": bool(prefs["hide"]), "stable": bool(prefs["stable"]),
             "backups": backups,
-            "pc": {**self._pc, "free": pc.free_gb(game)}}
+            "tools": self._tools_state(have), "pc": {**self._pc, "free": pc.free_gb(game)}}
 
     # ---- jobs: one at a time, on a thread
     def _start_job(self, kind, text, work):
         with self._lock:
             self._free()
+            if kind == "install":
+                self._stop_tools()                 # it reads the files that are about to be replaced
             self._cancel.clear()
             self._problem = None
             self._job = {"kind": kind, "text": text, "done": 0, "total": 0}
@@ -224,6 +251,7 @@ class Api:
         folder = self._pick()
         if not folder:
             return
+        self._stop_tools()
         for path in (folder, os.path.join(folder, "game")):
             if install.installed(path):
                 config.update(self._root, game=None if os.path.normcase(path) == os.path.normcase(
@@ -278,9 +306,14 @@ class Api:
             user = engines.user_dir(engine)
             if not engine["own"]:
                 os.makedirs(user, exist_ok=True)     # without it nhl24pc uses the shared folder in AppData
-            elif not engines.beside(engine) and not yes:
-                return {"ask": f"This engine has no user folder of its own. Your saves go to {user}, which other PS4 games "
-                               "use too. Play anyway?"}
+            ask = []
+            if engine["own"] and not engines.beside(engine):
+                ask.append(f"This engine has no user folder of its own. Your saves go to {user}, which other PS4 games use too.")
+            if self._tools.unsaved():
+                ask.append(f"You have {_edits(self._tools.unsaved())} not in the game yet. They are lost when the game starts.")
+            if ask and not yes:
+                return {"ask": " ".join(ask) + " Play anyway?"}
+            self._stop_tools()                     # the game needs the memory
             if config.load(self._root)["backup"]:
                 saves.backup(self._root, engine, user)
             self._game.start(engines.command(engine, self._eboot()), engines.environment(engine, config.load(self._root)))
@@ -293,6 +326,58 @@ class Api:
         finally:
             if self._window and not self._closed.is_set():
                 self._window.show()
+
+    # ---- ICEHOUSE's roster tools: tabs Roster, Lines, Ratings and Updates (web/tools talks to them through tool and tools_news)
+    def _tools_state(self, have):
+        """What the page shows in place of a tab that can't open yet: need is game, name, exe, oodle or None."""
+        need = None
+        if not self._tools.alive():
+            need = ("game" if not have or not have["ready"] else "name" if os.path.basename(self._game_dir()).lower() != "game"
+                    else "exe" if not os.path.isfile(roster.exe()) else None if roster.find_oodle(self._root) else "oodle")
+        return {"state": self._tools.state, "text": self._tools.text, "need": need, "busy": self._tools.busy(),
+                "unsaved": self._tools.unsaved()}
+
+    def _stop_tools(self):
+        if not self._tools.stop(20):
+            raise ValueError("ICEHOUSE's roster tools are still closing. Try again in a moment.")
+
+    @_answer
+    def tools_open(self):
+        with self._lock:
+            if self._tools.alive():
+                return
+            self._free()
+            have = install.installed(self._game_dir())
+            if not have or not have["ready"]:
+                raise ValueError("NHL 24 1.60 is not installed yet.")
+            if os.path.basename(self._game_dir()).lower() != "game":
+                raise ValueError("The roster tools need the game's folder to be called game.")
+            self._tools.start(os.path.dirname(self._game_dir()))
+
+    @_answer
+    def choose_oodle(self):
+        folder = self._pick()
+        if folder:
+            found = roster.find_oodle(self._root, folder)
+            if not found:
+                raise ValueError(f"There is no {roster.OODLE} in that folder.")
+            config.update(self._root, oodle=found)
+
+    def tools_news(self, since=0):
+        return self._tools.news(since)
+
+    @_answer
+    def tool(self, name, args=()):
+        """A click in one of ICEHOUSE's tabs. One that changes the game's files keeps everything else off them until it is done."""
+        with contextlib.ExitStack() as held:
+            if name == "answer":                   # to the question of a save that is held already
+                if self._running():
+                    raise ValueError(RUNNING)
+            elif name in roster.WRITES:
+                with self._lock:
+                    self._free()
+                    held.enter_context(self._tools.hold())
+            return {"result": self._tools.call(name, args)}
 
     # ---- settings and saves
     @_answer
@@ -311,6 +396,25 @@ class Api:
         if not path or name in engine["lacks"]:
             raise ValueError("Change this in the engine itself.")
         config.write_engine(path, name, value)
+
+    def _keys_file(self):
+        self._free()
+        path = engines.keys_file(engines.chosen(self._root))
+        if not path or not os.path.isfile(path):
+            raise ValueError("This engine has no key file yet. It makes one on its first start.")
+        return path
+
+    @_answer
+    def set_key(self, button, key):
+        controls.set_key(self._keys_file(), button, key)
+
+    @_answer
+    def reset_keys(self):
+        controls.reset(self._keys_file())
+
+    @_answer
+    def set_dead(self, side, value):
+        controls.set_dead(self._keys_file(), side, value)
 
     @_answer
     def backup_now(self):

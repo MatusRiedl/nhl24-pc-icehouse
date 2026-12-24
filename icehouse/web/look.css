@@ -52,7 +52,12 @@ button:disabled { cursor: not-allowed; }
 .tab.on { background: var(--accent); color: var(--ink); }
 .pad { display: inline-grid; place-items: center; min-width: 28px; height: 20px; padding: 0 6px; border: 1.5px solid var(--text-3); border-radius: 10px; font-size: 11px; font-weight: 700; color: var(--text-2); margin: 0 8px; }
 
-main { position: relative; z-index: 1; flex: 1; min-height: 0; padding: 0 28px 14px; }
+/* ICEHOUSE's tabs are a frame over the page's own place; on Updates it takes the right part */
+.work { position: relative; z-index: 1; flex: 1; min-height: 0; }
+#tools { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; color-scheme: dark; display: none; }
+.work.tools #tools, .work.split #tools { display: block; } .work.tools main { visibility: hidden; }
+.work.split { --left: calc(44px + clamp(360px, (100% - 56px) * .38, 600px)); } .work.split #tools { left: var(--left); width: calc(100% - var(--left)); }
+main { height: 100%; padding: 0 28px 14px; }
 .page { height: 100%; display: grid; gap: 16px; min-height: 0; }
 .card { display: flex; flex-direction: column; min-height: 0; background: var(--card); border: 1px solid var(--line); border-radius: 4px; box-shadow: 0 16px 44px rgba(0,0,0,.42); backdrop-filter: blur(16px); overflow: hidden; }
 .scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #59617d transparent; }
@@ -146,3 +151,5 @@ tr.pk { cursor: pointer; } tr.pk.on td { background: var(--accent); color: var(-
 .box .set button { flex: none; }
 #status { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #status b { font-weight: 600; } .help .ver { margin-left: auto; white-space: nowrap; color: var(--text-3); }
 @media (max-width: 1250px) { .set { gap: 12px; padding: 7px 16px; } .set .seg button { padding: 0 9px; } }
+
+.soon .btn { align-self: flex-start; }

@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Stands in for ICEHOUSE's NHL24Companion.dll, of which the tools need one thing: the folder for their settings. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <AssemblyName>NHL24Companion</AssemblyName>
+    <AssemblyVersion>99.0.0.0</AssemblyVersion>
+    <Nullable>disable</Nullable>
+  </PropertyGroup>
+</Project>

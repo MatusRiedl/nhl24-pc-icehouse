@@ -100,6 +100,14 @@ def config_file(engine):
     return path if not engine["own"] or beside(engine) and os.path.isfile(path) else None
 
 
+def keys_file(engine):
+    """The engine's key file, under the same rule as its settings. It uses one file for every game unless told otherwise."""
+    settings = config_file(engine)
+    if not settings:
+        return None
+    return os.path.join(user_dir(engine), "input_config", "default.ini")
+
+
 def command(engine, eboot):
     """The engine started with a game does not load its own NHL 24 patch file by itself, so it is named too."""
     args = [engine["exe"], "--game", eboot]
@@ -167,4 +175,4 @@ def install(root, zip_path, version):
         os.makedirs(os.path.join(target, "user"), exist_ok=True)
     finally:
         shutil.rmtree(new, ignore_errors=True)
-    config.update(root, engine_version=version)
+    config.update(root, engine_version=version.lstrip("v"))

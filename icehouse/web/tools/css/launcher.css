@@ -1,0 +1,113 @@
+/* The launcher's own tabs (Play, Ratings, Updates, Settings) in Puck Peak's look: tokens.css and app.css do the rest. */
+.lc-stack { display: flex; flex-direction: column; gap: var(--gap); min-height: 0; }
+.lc-stack > .card.grow { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.card.grow > .card-body.scroll { flex: 1; min-height: 0; }
+
+/* header: game name and version beside the wordmark */
+.header .by { display: flex; flex-direction: column; gap: 3px; font-size: 12px; letter-spacing: .22em; color: var(--text-2); }
+.header .by .ver { font-size: 10.5px; letter-spacing: .16em; color: var(--text-3); }
+
+/* checks (the file check that gates Play) */
+.lc-checks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
+.lc-check { display: flex; flex-direction: column; min-width: 0; padding: 7px 10px; background: var(--tile); box-shadow: inset 3px 0 0 var(--steel); }
+.lc-check.good { box-shadow: inset 3px 0 0 var(--good); }
+.lc-check.bad { box-shadow: inset 3px 0 0 var(--bad); background: linear-gradient(90deg, rgba(230, 0, 65, .12), var(--tile) 70%); }
+.lc-check.caution { box-shadow: inset 3px 0 0 var(--caution); }
+.lc-cl { font: 700 11.5px/1.3 var(--font-head); letter-spacing: .1em; text-transform: uppercase; color: var(--text-3); }
+.lc-cv { font-size: 14px; font-weight: 600; line-height: 1.35; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lc-check.bad .lc-cv { color: #ff6b8f; }
+.lc-check.caution .lc-cv { color: var(--caution); }
+.lc-state { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13.5px; line-height: 1.4; color: var(--text-2); }
+.lc-state.good { color: var(--good); }
+.lc-state.bad { color: #ff4f7b; }
+.lc-state.caution { color: var(--caution); }
+.lc-state .spin { width: 14px; height: 14px; }
+
+/* runs and save backups */
+.lc-run, .lc-save { display: flex; align-items: center; gap: 12px; padding: 7px 10px; background: var(--tile); box-shadow: inset 3px 0 0 var(--steel); }
+.lc-run.good { box-shadow: inset 3px 0 0 var(--good); }
+.lc-run.bad { box-shadow: inset 3px 0 0 var(--bad); }
+.lc-run.caution { box-shadow: inset 3px 0 0 var(--caution); }
+.lc-run-when { width: 132px; flex: none; font-size: 13px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.lc-run-what, .lc-save-when { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.lc-run-what b, .lc-save-when b { font-size: 14px; font-weight: 600; color: var(--text); }
+.lc-run-what .faint, .lc-save-when .faint { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pl-save-list { margin-top: 10px; }
+.pl-copy { flex: none; width: auto; height: 24px; font-size: 12.5px; }
+.lc-log { margin: 0; max-height: 62vh; overflow: auto; padding: 10px 12px; background: var(--solid-input); font: 12.5px/1.5 Consolas, 'Cascadia Mono', monospace; color: var(--text-2); white-space: pre-wrap; }
+.lc-log .bad { color: #ff6b8f; }
+.lc-log .caution { color: var(--caution); }
+
+/* settings rows */
+.lc-sets { display: flex; flex-direction: column; gap: 2px; }
+.lc-set { display: flex; align-items: center; gap: 14px; padding: 8px 10px; background: var(--tile); min-height: 46px; }
+.lc-set.off { opacity: .55; }
+.lc-set-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.lc-set-label { font-size: 14px; font-weight: 600; color: var(--text); }
+.lc-set-hint { font-size: 12.5px; line-height: 1.35; color: var(--text-3); }
+.lc-set-ctl { flex: none; display: flex; align-items: center; }
+.lc-set-ctl .field { width: 180px; flex: none; }
+.lc-range { display: inline-flex; align-items: center; gap: 10px; }
+.lc-range input { width: 150px; accent-color: var(--accent); }
+.lc-range b { width: 44px; text-align: right; font-variant-numeric: tabular-nums; color: var(--text); }
+.st-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); }
+.st-card { display: flex; flex-direction: column; min-height: 0; }
+.st-note { margin: 0 0 8px; }
+
+/* ratings */
+.rt-cols { grid-template-columns: minmax(340px, .9fr) minmax(0, 1.4fr); }
+.rt-changes { display: flex; flex-direction: column; min-height: 0; }
+.rt-big { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.rt-big > div, .up-counts > div { display: flex; flex-direction: column; align-items: flex-start; padding: 10px 12px; background: var(--tile); }
+.rt-big b, .up-counts b { font: 700 30px/1 var(--font-head); color: var(--text); font-variant-numeric: tabular-nums; }
+.rt-big span, .up-counts span { margin-top: 4px; font-size: 11.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--text-3); }
+.rt-delta { font-weight: 700; font-variant-numeric: tabular-nums; }
+.rt-delta.up { color: var(--good); }
+.rt-delta.down { color: #ff6b8f; }
+
+/* updates */
+.up-cols { grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr); }
+.up-counts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 10px; }
+.up-list { border-top: 1px solid var(--line); }
+.up-row { display: flex; align-items: center; gap: 10px; padding: 6px 10px; background: var(--tile); }
+.up-row .chip { width: 78px; justify-content: center; flex: none; }
+.up-name { flex: 1; min-width: 0; display: flex; gap: 8px; align-items: baseline; white-space: nowrap; overflow: hidden; }
+.up-name b { font-weight: 600; color: var(--text); }
+.up-name .faint { overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; }
+.up-teams { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.up-arrow { color: var(--text-3); font-weight: 700; }
+.up-commits { margin: 10px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.5; color: var(--text-2); }
+.card-foot .lc-sets { flex: none; }
+.card-foot .lc-set { background: none; padding: 0; min-height: 0; }
+.card-foot .lc-set-hint { display: none; }
+
+/* the save bar's two extra buttons */
+.savebar .btn + .btn { margin-left: 0; }
+
+/* cards hug their content unless they have a long list to show */
+.st-grid { align-items: start; }
+.st-card { max-height: 100%; }
+.lc-stack { align-content: start; }
+.tab-ratings-find .ro-find { display: flex; gap: 8px; padding: 10px 12px 4px; }
+.tab-ratings-find .ro-find .ro-search { flex: 0 1 340px; }
+.pl-cols, .up-cols, .rt-cols { align-items: start; }
+.pl-cols > .lc-stack, .up-cols > .lc-stack, .rt-cols > .lc-stack, .rt-cols > .rt-changes { max-height: 100%; }
+.rt-cols > .rt-changes { height: 100%; }
+
+/* ---- full player editor: wider card, portrait, X-Factors, moves ---- */
+.tab-roster .ro-tab { grid-template-columns: minmax(0, 1fr) clamp(340px, 36vw, 470px); }
+.tab-roster .ro-portrait { width: 64px; height: 64px; }
+.tab-roster .ro-portrait .ro-photo-pic { cursor: default; display: grid; place-items: center; background: var(--panel-2, rgba(255,255,255,.04)); }
+.tab-roster .ro-portrait .ro-photo-pic img { object-fit: cover; object-position: 50% 15%; }
+.tab-roster .ro-xf-slot { display: flex; flex-direction: column; gap: 4px; align-items: stretch; min-width: 0; width: 100%; }
+.tab-roster .ro-xf-slot select { width: 100%; min-width: 0; }
+.tab-roster .ro-tier { width: 100%; }
+.tab-roster .ro-tier button, .tab-roster .ro-tier .seg-btn { padding: 0 7px; font-size: 11.5px; }
+.tab-roster .ro-move-row { display: flex; gap: 6px; align-items: center; }
+.tab-roster .ro-move-row select { flex: 1 1 auto; min-width: 0; }
+.tab-roster .ro-move-num { width: 44px; flex: none; text-align: center; }
+.tab-roster .ro-move-now { display: flex; gap: 8px; align-items: center; justify-content: space-between; font-size: 12.5px; color: var(--text-2); }
+.tab-roster .ro-move-now b { color: var(--text); font-weight: 600; }
+
+.tab-roster .ro-xf-zone { color: #ff6b6b; font-weight: 600; }
+.tab-roster .ro-xf-star { color: #6ab8ff; font-weight: 600; }

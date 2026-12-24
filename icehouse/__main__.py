@@ -103,6 +103,7 @@ def main():
                                    x=x, y=y, min_size=MIN_SIZE, background_color="#06070D")
     api._window = window
     window.events.shown += lambda: dark_title_bar(window)
+    window.events.closing += api._may_close
     api._startup()
     webview.start(debug=bool(os.environ.get("ICEHOUSE_DEBUG")), private_mode=True)
     api._finish()

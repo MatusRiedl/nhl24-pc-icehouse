@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- ICEHOUSE's roster tools without their window. Build with packaging/build_helper.ps1, which passes IceHouseDir. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>icehouse-engine</AssemblyName>
+    <RootNamespace>IceHouseEngine</RootNamespace>
+    <Nullable>disable</Nullable>
+    <SelfContained>false</SelfContained>
+    <DebugType>none</DebugType>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="Fixes.cs" />
+    <PackageReference Include="Lib.Harmony" Version="2.4.1" />
+    <ProjectReference Include="companion/NHL24Companion.csproj" />
+    <Reference Include="$(IceHouseDir)/NHL 24 Launcher.dll" />
+    <Reference Include="$(IceHouseDir)/NHL27Kit.Core.dll" />
+    <Reference Include="$(IceHouseDir)/BCnEncoder.dll" />
+    <Reference Include="$(IceHouseDir)/CommunityToolkit.HighPerformance.dll" />
+    <Reference Include="$(IceHouseDir)/Iced.dll" />
+    <Reference Include="$(IceHouseDir)/K4os.*.dll" />
+    <Reference Include="$(IceHouseDir)/Microsoft.Web.WebView2.Core.dll" />
+    <Reference Include="$(IceHouseDir)/Microsoft.Web.WebView2.Wpf.dll" />
+    <Reference Include="$(IceHouseDir)/System.IO.Pipelines.dll" />
+  </ItemGroup>
+</Project>

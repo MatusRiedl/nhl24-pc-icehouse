@@ -30,3 +30,8 @@ __pycache__/
 
 # nhl24pc built from its source
 /engine-build/
+
+# The helper: ICEHOUSE files are copied into its build
+/helper/out/
+/helper/**/bin/
+/helper/**/obj/
