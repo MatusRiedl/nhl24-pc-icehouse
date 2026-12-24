@@ -27,3 +27,6 @@ __pycache__/
 # Working notes with paths of one PC
 /docs/notes/
 /docs/plans/
+
+# nhl24pc built from its source
+/engine-build/
