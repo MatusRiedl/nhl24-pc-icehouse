@@ -17,6 +17,7 @@ What changed in each version, for players.
 - A warning when a custom roster made in the game hides your edits, and a button to set it aside.
 - Save backups before every Play, Restore, and copying saves to another engine.
 - Graphics settings, keyboard keys and stick dead zones. L1 and R1 change the tab.
+- Buttons, tabs and switches that move when you use them, over a slowly moving background. It rests while you play or use another window, and Windows' "Animation effects" switch turns it all off.
 - Buttons for our NHL Legacy, NHL 19 and NHL 27 launchers.
 - Rosters checked when the launcher opens and new ratings every Monday, if you switch them on. Nothing goes into your game until you say so.
 - A list of your last runs, with the log of a run that ended with an error.

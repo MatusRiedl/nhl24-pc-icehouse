@@ -26,7 +26,7 @@ The approved plan and the research are in `docs/` on the owner's PC (not in git:
 - Weekly ratings and the roster check on start are off until the player switches them on, and only look: nothing is written without a click.
 - Render resolution is left out: the game keeps drawing 1920x1080 whatever it is set to. The frame rate limit is in: 120 fps in a match at the right clock speed.
 - Weekly ratings are ICEHOUSE's with three changes of ours (`helper/Ratings.cs`): an age step, falls down to -8 instead of -6 and not slowed for men who play, calmer goalies. Tests: `docs/notes/ratings.md`.
-- Motion (clicks, slides, slight background) comes as `mockup/motion/motion.css` and `motion.js`, on top of the approved look. Not in the launcher until the owner approves the mockup.
+- Motion (clicks, slides, slight background): approved 2026-12-24, in `icehouse/web/motion.css` and `motion.js`, loaded by both pages. Different from `mockup/motion/`: a press lights up once, a new tab never starts from an empty page, and the background moves 30 times a second, only while the launcher is in front and no game runs.
 - DLSS 5: off at first, any RTX card. Its model is never in our zip: from Puck Peak's server (checked by SHA-256) or the player's own file, kept in `dlss5/` beside the exe.
 - A new player starts with full screen and 1080p (`config.FIRST`); settings that exist are never changed.
 - The page is changed in place (`patch` in `app.js`), and a pick shows at once (`usePick` in `ui.js`): making the page again was the second blink.
@@ -49,7 +49,7 @@ The approved plan and the research are in `docs/` on the owner's PC (not in git:
 | 6d | Online play, live rink and replays | Assessed only: `docs/notes/online-assessment.md` |
 | 6e | Better weekly ratings | Done: tested as of 30 April and today, with an old saved week, and with a made-up October. Applied and undone on a copy of the game. Not yet looked at in the running game. ICEHOUSE should hear about it |
 | 6g | Owner's list of 24 December: one blink, round loading sign, full screen first, DLSS 5, About, Multiplayer tab | Done. DLSS 5 seen in a match alone, and together with DLSS and 2x frame generation (RTX 5080 only) |
-| 6f | Motion | Mockup made, waits for the owner's yes |
+| 6f | Motion | Done: checked frame by frame on every kind of click in the finished exe |
 | 7 | Release | Draft `v0.1.0` on GitHub with its text. Waits for its four files and the owner's Publish |
 
 **Engine and antivirus.** Microsoft Defender quarantines HajDEO's `NHL24-PC-v0.9.5.zip` as `Trojan:Win32/Suschil!rfn`. Most
@@ -63,8 +63,7 @@ Open: the licence of this repository; replacing Oodle; the European version; PKG
 launcher folders with letters outside the PC's own code page.
 
 ## Next steps
-1. Owner: approve the motion mockup (`mockup/motion.html`, made by `mockup/motion/build.py`). Then: both files into `icehouse/web`, loaded by `index.html` and `tools/index.html`, new exe, new check of every tab.
-2. Put the new text and file names (engine 0.9.5.2) into the draft release on GitHub: it still has the old ones. Owner: add the four files, then make the repository public and press Publish.
-3. After that: first start from the public release on a clean PC, up to Ready to play.
-4. If wanted: Puck Peak's league translation for AHL, junior and European players, and one nightly ratings file from puckpeak.com.
-5. Ask ICEHOUSE for: their nhl24 build, the mod files behind their unused mod switches, what the Stats tab should show, a Discord application id. Send them the bugs we corrected (listed in `helper/Fixes.cs`, `Originals.cs` and `Rollback.cs`). Gaps: `docs/notes/icehouse-gaps.md`.
+1. Put the new text and file names (engine 0.9.5.2) into the draft release on GitHub: it still has the old ones. Owner: add the four files, then make the repository public and press Publish.
+2. After that: first start from the public release on a clean PC, up to Ready to play.
+3. If wanted: Puck Peak's league translation for AHL, junior and European players, and one nightly ratings file from puckpeak.com.
+4. Ask ICEHOUSE for: their nhl24 build, the mod files behind their unused mod switches, what the Stats tab should show, a Discord application id. Send them the bugs we corrected (listed in `helper/Fixes.cs`, `Originals.cs` and `Rollback.cs`). Gaps: `docs/notes/icehouse-gaps.md`.
