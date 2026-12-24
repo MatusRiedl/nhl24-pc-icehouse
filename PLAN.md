@@ -25,9 +25,9 @@ The approved plan and the research are in `docs/` on the owner's PC (not in git:
 | 1 | Window, engine download, PKG folder to ready | Done with the real PKGs. The packed exe installed our engine zip from a local stand-in for our releases page |
 | 2 | Play: engines, launch, settings, backups, crash notice | Works with nhl24pc in the real game. ICEHOUSE's build and shadPS4 only with stand-ins: we have no copy |
 | 3 | Go/no-go for the ICEHOUSE helper | Go |
-| 4 | Roster, Lines, Ratings, Updates | Number and line change seen in the game, undo gives identical files. Ratings and roster updates read back from the files on a copy, not looked at in the game |
-| 5 | Graphics and Controls | Display mode, window size, FSR, sharpening, smooth menus (30 or 60 fps), shader cache, language and a changed key seen to work. PS4 Pro mode gives a black screen and HDR is untested, so both are hidden unless already on. VSync and stable mode: the game runs with VSync on, no difference measured; stable mode not tried. One player for all pads, motion and stick dead zones need a controller: not tried |
-| 6 | Packaging, launcher updates, report, licences | Built. Tabs, report, self-update and Play checked with the packed exe on this PC. Not tried on a clean PC |
+| 4 | Roster, Lines, Ratings, Updates | Number and line change seen in the game, undo gives identical files. Weekly ratings applied and undone from the packed exe, and seen in the game. Roster updates from NHL.com only read back from the files, not looked at in the game |
+| 5 | Graphics and Controls | Display mode, window size, FSR, sharpening, smooth menus (30 or 60 fps), shader cache, language and a changed key seen to work. PS4 Pro mode gives a black screen and HDR is untested, so both are hidden unless already on. The game runs with VSync on and with stable mode on; what they change was not measured. One player for all pads, motion and stick dead zones need a controller: not tried |
+| 6 | Packaging, launcher updates, report, licences | Built. Tabs, report, self-update, Play, a ratings write and the real GitHub check done with the packed exe on this PC. The whole PKG install was run from source, from the packed exe only up to the folder dialog. Not tried on a clean PC |
 | 7 | Release | Waits for the owner |
 
 **Engine and antivirus.** Microsoft Defender quarantines HajDEO's `NHL24-PC-v0.9.5.zip` as `Trojan:Win32/Suschil!rfn`. Most

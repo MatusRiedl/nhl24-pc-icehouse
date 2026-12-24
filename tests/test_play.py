@@ -156,4 +156,9 @@ def test_a_custom_roster_can_be_set_aside(ready, root):
     assert ready.state()["custom_roster"] and ready.set_rosters_aside() == {}
     s = ready.state()
     assert not s["custom_roster"] and not os.path.exists(custom) and open(save).read() == "profile"
-    assert ready.restore(s["backups"][0]) == {} and open(os.path.join(custom, "DATA")).read() == "mine"
+    assert ready.set_rosters_aside()["error"]
+    engine, only = engines.chosen(root), s["backups"][0]
+    for i in range(saves.KEEP + 3):                            # later backups never push the only copy out
+        saves.backup(root, engine, user, f"n{i:02}")
+    assert len(saves.listing(root, engine)) == saves.KEEP + 1
+    assert ready.restore(only) == {} and open(os.path.join(custom, "DATA")).read() == "mine"

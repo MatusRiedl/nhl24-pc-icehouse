@@ -1,4 +1,5 @@
-"""Backups of the NHL 24 saves of one engine: a zip per backup, the newest KEEP stay."""
+"""Backups of the NHL 24 saves of one engine: a zip per backup. The newest KEEP stay, and every one that holds a custom
+roster that we took out of the saves: it is the only copy."""
 import glob
 import os
 import re
@@ -9,6 +10,7 @@ import zipfile
 from . import TITLE_IDS
 
 KEEP = 10
+ASIDE = "with custom roster"
 
 
 def folders(user):
@@ -25,8 +27,8 @@ def custom_rosters(user):
 
 def set_rosters_aside(root, engine, user):
     """Take the custom rosters out of the saves. A backup made first holds them: Restore brings them back."""
-    if not backup(root, engine, user, "with custom roster"):
-        return
+    if not custom_rosters(user) or not backup(root, engine, user, ASIDE):
+        raise ValueError("There is no custom roster in your saves.")
     for path in custom_rosters(user):
         shutil.rmtree(path)
 
@@ -74,7 +76,7 @@ def backup(root, engine, user, tag=""):
         for f in files:
             z.write(f, os.path.relpath(f, user))
     os.replace(path + ".tmp", path)
-    for old in listing(root, engine)[KEEP:]:
+    for old in [n for n in listing(root, engine) if ASIDE not in n][KEEP:]:
         os.remove(os.path.join(_dir(root, engine), old))
     return name
 

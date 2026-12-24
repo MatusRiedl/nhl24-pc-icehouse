@@ -51,3 +51,6 @@ html, body { background: transparent; }
 .lc-stack { overflow: hidden auto; } .lc-stack > .card { flex-shrink: 0; } .lc-stack > .card.grow { flex: 1 1 0; min-height: 220px; }
 .lc-stack .card-body { flex: none; } .lc-stack .card.grow > .card-body.scroll { flex: 1; } .lc-stack .card-body.ro-table { max-height: 320px; display: flex; flex-direction: column; }
 .card-foot { flex-wrap: wrap; row-gap: 8px; } .lc-stack .toggle { margin: 10px 0; }
+
+/* no help bar in the launcher: the dim behind a question covers the whole page */
+.modal-back, .modal-back.full { inset: 0; }
