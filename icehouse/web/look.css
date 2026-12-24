@@ -116,7 +116,7 @@ main { height: 100%; padding: 0 28px 14px; }
 /* Play: the game's own menu list, showing what IceHouse can do right now */
 .p-play { grid-template-columns: minmax(0, 1fr) clamp(340px, 33%, 520px); }
 .hero { display: grid; grid-template-columns: minmax(0, 1.02fr) minmax(0, 1fr); flex: 1; min-height: 0; }
-.hero > div { padding: 22px 26px; overflow-y: auto; scrollbar-width: none; } .hero > div + div { border-left: 1px solid var(--line); }
+.hero > div { padding: 22px 26px; overflow-y: auto; scrollbar-width: thin; } .hero > div + div { border-left: 1px solid var(--line); }
 h1 { margin: 0; font: 700 62px/.9 var(--tall); font-stretch: 75%; letter-spacing: 0; text-transform: uppercase; }
 .checks { display: flex; flex-wrap: wrap; gap: 3px 14px; margin: 8px 0 16px; font-size: 13px; font-weight: 600; color: var(--text-2); }
 .checks span::after { content: ' \2713'; color: var(--good); }
@@ -184,6 +184,7 @@ tr.pk { cursor: pointer; } tr.pk.on td { background: var(--accent); color: var(-
 .kv b { overflow-wrap: anywhere; } .path { direction: ltr; }
 .modal { position: fixed; inset: 0; z-index: 9; display: grid; place-items: center; background: rgba(2, 3, 8, .72); }
 .box { width: min(560px, 90vw); max-height: 80vh; background: var(--solid); backdrop-filter: none; } .box p { padding: 0 20px 16px; margin: 0; color: var(--text-2); overflow-wrap: anywhere; user-select: text; }
+.log { margin: 0 20px 16px; padding: 10px 12px; height: 46vh; overflow: auto; background: rgba(2, 3, 8, .5); border: 1px solid var(--line); font: 12px/1.5 Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; } .box:has(.log) { width: min(860px, 92vw); }
 .box .set button { flex: none; }
 #status { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #status b { font-weight: 600; } .help .ver { margin-left: auto; white-space: nowrap; color: var(--text-3); }
 @media (max-width: 1250px) { .set { gap: 12px; padding: 7px 16px; } .set .seg button { padding: 0 9px; } }

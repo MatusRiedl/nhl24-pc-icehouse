@@ -14,7 +14,7 @@ MAIN = "nhl24pc"
 KINDS = {
     "nhl24pc": {"name": "nhl24pc", "exes": ("nhl24.exe",), "patch": True},
     "icehouse": {"name": "ICEHOUSE build", "exes": ("nhl24_new.exe",), "patch": True},
-    "shadps4": {"name": "shadPS4", "exes": ("shadps4.exe",), "patch": False, "lacks": ("smooth", "stable")},
+    "shadps4": {"name": "shadPS4", "exes": ("shadps4.exe",), "patch": False, "lacks": ("smooth", "stable", "diag")},
 }
 KEEP = ("config.json", "input_config")      # the player's own files in user\: an update never replaces them
 
@@ -120,8 +120,9 @@ def command(engine, eboot):
 def environment(engine, prefs):
     """The variables this engine gets. Stable mode (nhl24pc's NHLPORT_READBACK_DRAIN) waits for the GPU."""
     env = dict(os.environ)
-    if prefs.get("stable") and "stable" not in KINDS[engine["kind"]].get("lacks", ()):
-        env["NHLPORT_READBACK_DRAIN"] = "1"
+    for name, variable in (("stable", "NHLPORT_READBACK_DRAIN"), ("diag", "NHLPORT_DIAG")):
+        if prefs.get(name) and name not in KINDS[engine["kind"]].get("lacks", ()):
+            env[variable] = "1"
     return env
 
 

@@ -7,7 +7,8 @@ import time
 
 PREFS = "icehouse.json"
 BUSY_WAIT = 1.0                     # seconds to wait for a file that an antivirus holds for a moment
-DEFAULTS = {"backup": True, "hide": False, "stable": False}
+DEFAULTS = {"backup": True, "hide": False, "stable": False, "diag": False, "auto_rosters": False, "auto_ratings": False}
+PRIORITIES = ("normal", "higher", "high")
 _lock = threading.RLock()
 
 SIZES = {"720p": (1280, 720), "1080p": (1920, 1080), "1440p": (2560, 1440), "4K": (3840, 2160)}
@@ -16,7 +17,9 @@ LANGUAGES = {"en": 1, "fr": 2, "de": 4, "ru": 8, "fi": 12, "sv": 13, "cs": 23}  
 SWITCHES = {                        # name -> (section, key, value when the file has none)
     "hdr": ("GPU", "hdr_allowed", False), "fsr": ("GPU", "fsr_enabled", True), "smooth": ("GPU", "ignore_flip_rate", True),
     "pro": ("General", "neo_mode", False), "shaders": ("Vulkan", "pipeline_cache_enabled", True),
-    "one_player": ("Input", "merge_controllers", False), "motion": ("Input", "motion_controls_enabled", True)}
+    "one_player": ("Input", "merge_controllers", False), "motion": ("Input", "motion_controls_enabled", True),
+    "fps": ("General", "show_fps_counter", False)}
+CAPS = (60, 90, 120, 144)            # the game's own is 60
 
 
 def _patient(fn):
@@ -106,6 +109,7 @@ def read_engine(path):
     att = gpu.get("rcas_attenuation", 250)
     out["sharpen"] = 0 if not gpu.get("rcas_enabled", True) or not isinstance(att, (int, float)) \
         else max(1, min(100, round(100 - att / 10)))
+    out["cap"] = gpu.get("vblank_frequency", 60)
     number = _section(data, "General").get("console_language", 1)
     out["language"] = next((n for n, v in LANGUAGES.items() if v == number), "en")
     return out
@@ -123,6 +127,8 @@ def engine_changes(name, value):
                 ("GPU", "full_screen_mode", "Fullscreen" if value == "fullscreen" else "Windowed")]
     if name == "size" and value in SIZES:
         return [("GPU", "window_width", SIZES[value][0]), ("GPU", "window_height", SIZES[value][1])]
+    if name == "cap" and value in CAPS and not isinstance(value, bool):
+        return [("GPU", "vblank_frequency", value)]
     if name == "sharpen" and isinstance(value, int) and not isinstance(value, bool) and 0 <= value <= 100:
         return [("GPU", "rcas_enabled", value > 0)] + ([("GPU", "rcas_attenuation", (100 - value) * 10)] if value else [])
     if name == "language" and value in LANGUAGES:

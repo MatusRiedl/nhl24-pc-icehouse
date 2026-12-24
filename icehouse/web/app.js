@@ -72,6 +72,7 @@ const mark = (ok) => ok ? ' <span class="ok">✓</span>' : ' <span class="warn">
 
 const LANGS = [['en', 'English'], ['fr', 'Français'], ['de', 'Deutsch'], ['sv', 'Svenska'], ['fi', 'Suomi'], ['cs', 'Čeština'], ['ru', 'Русский']];
 const DISPLAY = [['window', 'Window'], ['borderless', 'Borderless'], ['fullscreen', 'Full screen']];
+const CAPS = [60, 90, 120, 144];
 const SIZES = [['720p', '720p'], ['1080p', '1080p'], ['1440p', '1440p'], ['4K', '4K']];
 const ready = () => S.game && S.game.ready;
 
@@ -104,22 +105,28 @@ function play() {
   const items = [['Your game', 'Graphics', !s ? 'Set in the engine itself.' : `${SIZES.some((x) => x[0] === s.size) ? s.size : esc(s.size)}, ${DISPLAY.find((x) => x[0] === s.display)[1].toLowerCase()}, FSR ${s.fsr ? 'on' : 'off'}.`, 'data-go="gfx"'],
     ['', 'Restore a save', S.backups.length ? `${S.backups.length} backups. The newest: ${esc(when(S.backups[0]))}.` : 'No backups yet. Play makes one each time.', 'data-act="restore"'],
     ['', 'Engine and updates', S.own_update ? `ICEHOUSE ${esc(S.own_update)} is out.` : S.engine_update ? `nhl24pc v${esc(S.newest)} is out.` : 'The game engine and this launcher.', 'data-go="updates"'],
-    ['ICEHOUSE tools', 'Rosters and lines', S.tools.unsaved ? `${S.tools.unsaved} edits are not in the game yet.` : 'Trades, numbers, ratings, X-Factors and every line.', 'data-go="roster"'], ['', 'Real ratings', 'Player ratings from this week\'s real NHL games.', 'data-go="ratings"']];
+    ['ICEHOUSE tools', 'Rosters and lines', S.tools.unsaved ? `${S.tools.unsaved} edits are not in the game yet.` : S.found.rosters ? `${S.found.rosters} roster changes found. They are on the Updates tab.` : 'Trades, numbers, ratings, X-Factors and every line.', 'data-go="roster"'], ['', 'Real ratings', S.found.ratings ? `New week: ${S.found.ratings} players changed. Not in your game yet.` : 'Player ratings from this week\'s real NHL games.', 'data-go="ratings"']];
+  const up = S.auto_rosters && S.found.rosters, rate = S.auto_ratings && S.found.ratings;
+  const look = [up && `${up} roster changes found`, rate && `new ratings for ${rate} players`].filter(Boolean).join(' and ').replace(/^n/, 'N');
   const list = S.engines.filter((x) => x.installed || x.id === e.id);
   const notice = S.problem ? `<div class="notice bad"><span>${esc(S.problem)}</span></div>`
-    : crash ? `<div class="notice"><span>NHL 24 closed with an error after ${span(r.seconds)}.</span>${act('open', 'View log', 'btn s push', false, 'log')}</div>`
+    : crash ? `<div class="notice"><span>NHL 24 closed with an error after ${span(r.seconds)}.</span>${S.runs[0]?.log ? act('log', 'View log', 'btn s push', false, S.runs[0].log) : ''}</div>`
     : S.custom_roster && !S.running && !S.job ? `<div class="notice"><span>A custom roster in your saves hides roster edits.</span><button class="btn s push" data-custom>What to do</button></div>`
-    : S.job ? `<div class="notice"><span>${esc(S.job.text)}${share(S.job) === null ? '' : `, ${share(S.job)}%`}</span>${act('cancel', 'Cancel', 'btn s push')}</div>` : '';
+    : S.job ? `<div class="notice"><span>${esc(S.job.text)}${share(S.job) === null ? '' : `, ${share(S.job)}%`}</span>${act('cancel', 'Cancel', 'btn s push')}</div>`
+    : look && !S.running ? `<div class="notice"><span>${look}. Nothing is in your game yet.</span><button class="btn s push" data-go="${up ? 'updates' : 'ratings'}">Look</button></div>` : '';
   return `<div class="page p-play"><section class="card">${notice}<div class="hero"><div><h1>NHL 24</h1><div class="menu" style="margin-top:14px">${items.map((m, i) => `${m[0] ? `<div class="lab">${m[0]}</div>` : ''}<button class="mi${i === menu ? ' on' : ''}" data-menu="${i}" ${m[3]}><b>${m[1]}</b><small>${m[2]}</small></button>`).join('')}</div></div>
     <div><div class="blk"><div class="lab">Engine</div><select id="engine" aria-label="Engine"${dis ? ' disabled' : ''}>${list.map((x) => `<option value="${esc(x.id)}"${x.id === e.id ? ' selected' : ''}>${esc(x.name)}${x.installed ? '' : ', not found'}</option>`).join('')}${S.main_installed ? '' : '<option value="+get">Get nhl24pc by HajDEO</option>'}<option value="+add">Add an engine...</option></select>
       <p class="hint" style="margin-top:6px">Each engine keeps its own saves and settings.${e.own ? ` ${act('forget_engine', 'Take off the list', 'link', dis)}` : ''}</p>${e.shared ? `<p class="hint warn" style="margin-top:6px">This one saves to the shared shadPS4 folder.</p>` : ''}</div>
-    <div class="blk"><div class="lab">Game folder</div><div class="row"><div class="path" title="${esc(S.game_dir)}">${esc(S.game_dir)}</div>${act('choose_game', 'Change', 'btn', dis)}</div></div>
+    <div class="blk"><div class="lab">Game folder</div>${S.games.length > 1 ? `<select id="copy" aria-label="Game folder"${dis ? ' disabled' : ''}>${S.games.map((g) => `<option value="${esc(g.dir)}"${g.on ? ' selected' : ''}>${esc(g.dir)}${g.found ? '' : ', not found'}</option>`).join('')}<option value="+add">Add a folder...</option></select>${S.games.find((g) => g.on)?.ours ? '' : `<p class="hint" style="margin-top:6px">${act('forget_game', 'Take off the list', 'link', dis)}</p>`}`
+      : `<div class="row"><div class="path" title="${esc(S.game_dir)}">${esc(S.game_dir)}</div>${act('choose_game', 'Change', 'btn', dis)}</div>`}</div>
     <div class="blk" style="margin:0"><div class="lab">Installed</div>${kv('Game', `${esc(S.game.id)} (${esc(S.game.region)})`)}${kv('Base game', esc(S.game.base))}${S.game.update ? kv('Update', esc(S.game.update) + mark(true)) : ''}</div></div></div>
     <div class="strip"><div><div class="lab">Save backups</div><div class="big">${S.backups.length}</div><p class="hint">${S.backups.length ? esc(when(S.backups[0])) + '. ' : ''}${act('backup_now', 'Back up now', 'link', dis)}</p></div>
-    <div><div class="lab">Last run</div><div class="big">${r ? span(r.seconds) : 'None'}</div><p class="hint">${!r ? 'Not played yet' : crash ? '<span class="warn">Closed with an error</span>' : 'No errors'}</p></div>
+    <div><div class="lab">Last run</div><div class="big">${r ? span(r.seconds) : 'None'}</div><p class="hint">${!r ? 'Not played yet' : crash ? '<span class="warn">Closed with an error</span>' : 'No errors'}${r ? `. ${act('runs', 'All runs', 'link')}` : ''}</p></div>
     <div><div class="lab">Played</div><div class="big">${span(S.played)}</div><p class="hint">From this launcher</p></div></div></section>
     <div class="col"><section class="card" style="flex:1"><div class="head"><h2>Settings</h2><button class="btn s push" data-go="gfx">All graphics</button></div><div class="scroll">
     ${s ? set('Display mode', '', seg('display', DISPLAY, s.display, lock())) : ''}${pref('backup', 'Back up saves before Play', 'The newest 10 are kept')}${pref('hide', 'Hide the launcher while I play', 'It comes back when the game closes')}${sw('one_player', 'All controllers are player 1', 'Swap pads without a new profile')}
+    ${pref('auto_rosters', 'Check rosters when I open this', 'Looks at NHL.com. You decide what goes in')}${pref('auto_ratings', 'New ratings every Monday', 'Worked out on start. You put them in')}
+    ${set('Game priority', 'For a busy PC', seg('priority', [['normal', 'Normal'], ['higher', 'Higher'], ['high', 'High']], S.priority))}
     ${!s ? '' : set('Game language', '', `<select id="language" aria-label="Game language"${lock() ? ' disabled' : ''}>${LANGS.filter(([v]) => v === s.language || v === 'en' || v === 'fr' || S.game.region !== 'US').map(([v, t]) => `<option value="${v}"${v === s.language ? ' selected' : ''}>${t}</option>`).join('')}</select>`)}</div></section></div></div>`;
 }
 
@@ -166,9 +173,9 @@ const P = {
     if (e.installed && !s) return `<div class="page"><section class="card soon"><h2>Graphics</h2><p>${esc(e.name)} has no settings file of its own yet, so ICEHOUSE leaves its settings alone. Change them in the engine itself.</p><p>If it keeps a user folder beside its exe, they appear here after its first start.</p></section></div>`;
     if (!e.installed) return soon('Graphics', 'Set up the game first: these settings belong to the game engine.');
     return `<div class="page p-gfx"><section class="card"><div class="head"><h2>Graphics</h2><span class="r">${S.running ? 'Close NHL 24 to change these' : 'Used the next time you press Play'}</span></div><div class="scroll"><div class="grp" style="padding-top:4px">Display</div>${set('Display mode', '', seg('display', DISPLAY, s.display, dis))}${set('Window size', SIZES.some((x) => x[0] === s.size) ? 'The picture is scaled up to this size' : `Now ${esc(s.size)}`, seg('size', SIZES, s.size, dis))}${set('VSync', 'No tearing; can add a little input delay', tg('data-switch="vsync"', s.vsync, 'VSync', dis))}${s.hdr ? sw('hdr', 'HDR', 'Not tested with NHL 24 yet') : ''}
-      <div class="grp">Picture</div>${sw('fsr', 'FSR upscaling', "The game's 1080p picture, scaled up to a larger window")}${set('Sharpening', s.fsr ? 'Shows in a window larger than 1080p' : 'Needs FSR', `<div class="row"><input type="range" id="sharpen" min="0" max="100" step="5" value="${s.sharpen}" style="--f:${s.sharpen}%" aria-label="Sharpening"${dis || !s.fsr ? ' disabled' : ''}><b style="width:42px;text-align:right">${s.sharpen}%</b></div>`)}${sw('smooth', 'Smooth menus', 'Menus and cutscenes above 30 fps')}${s.pro ? sw('pro', 'PS4 Pro mode', 'NHL 24 stays black with it. Turn it off') : ''}${sw('shaders', 'Keep shaders between runs', 'Less stutter after the first game')}</div></section>
+      <div class="grp">Picture</div>${sw('fsr', 'FSR upscaling', "The game's 1080p picture, scaled up to a larger window")}${set('Sharpening', s.fsr ? 'Shows in a window larger than 1080p' : 'Needs FSR', `<div class="row"><input type="range" id="sharpen" min="0" max="100" step="5" value="${s.sharpen}" style="--f:${s.sharpen}%" aria-label="Sharpening"${dis || !s.fsr ? ' disabled' : ''}><b style="width:42px;text-align:right">${s.sharpen}%</b></div>`)}${sw('smooth', 'Smooth menus', 'Menus and cutscenes above 30 fps')}${set('Frame rate limit', 'Tried at 120: the game keeps its normal speed', seg('cap', CAPS.includes(s.cap) ? CAPS.map((n) => [n, String(n)]) : [...CAPS, s.cap].sort((a, b) => a - b).map((n) => [n, String(n)]), s.cap, dis))}${sw('fps', 'Show the frame rate', 'In the corner while you play')}${s.pro ? sw('pro', 'PS4 Pro mode', 'NHL 24 stays black with it. Turn it off') : ''}${sw('shaders', 'Keep shaders between runs', 'Less stutter after the first game')}</div></section>
       <div class="col">${card('This PC', '', `<div style="padding:0 20px 14px">${pcRows()}${kv('Screen', `${Math.round(screen.width * devicePixelRatio)} × ${Math.round(screen.height * devicePixelRatio)}`)}${kv('Engine', esc(e.name))}</div>`)}
-      ${e.lacks.includes('stable') ? '' : card('If something is wrong', '', pref('stable', 'Stable mode', 'Waits for the graphics card; a little slower, fewer rare crashes'))}</div></div>`;
+      ${e.lacks.includes('stable') ? '' : card('If something is wrong', '', pref('stable', 'Stable mode', 'Waits for the graphics card; a little slower, fewer rare crashes') + (e.lacks.includes('diag') ? '' : pref('diag', 'More details in the log', 'For a report. Turn it off again: it slows the game')))}</div></div>`;
   },
   updates() {
     const dis = held();
@@ -225,6 +232,8 @@ async function call(name, ...args) {
 const DONE = { backup_now: 'Your saves are backed up', reset_keys: 'The keys are back to the defaults', check_engine: 'Checked', restore: 'The save is back', copy_saves: 'The saves are copied', set_rosters_aside: 'The game uses its own roster again. Your custom one is in the newest backup.' };
 async function doAct(name, value) {
   if (name === 'restore') return restoreBox();
+  if (name === 'runs') return runsBox();
+  if (name === 'log') return logBox(value);
   const r = await (name === 'open' ? call('open', value) : call(name));
   if (!r.error && DONE[name]) say(DONE[name]);
   if (r.name) say(`${r.name} is in the logs folder. Nothing was sent.`);
@@ -240,6 +249,15 @@ function restoreBox() {
   const dis = held();
   box('Restore a save', S.backups.length ? `<p>These saves replace the ones you have now. Yours are backed up first, so you can go back.</p><div class="scroll">${S.backups.map((n) => set(esc(when(n)), '', `<button class="btn s" data-restore="${esc(n)}"${dis ? ' disabled' : ''}>Restore</button>`)).join('')}</div>`
     : '<p>There are no backups for this engine yet. ICEHOUSE makes one each time you press Play.</p>', copyButtons(S.copy_from));
+}
+function runsBox() {
+  box('Your last runs', `<p>${span(S.played)} played from this launcher.</p><div class="scroll">${S.runs.map((r) => set(esc(new Date(r.ended * 1000).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })),
+    `${span(r.seconds)}${r.engine ? `, ${esc(r.engine)}` : ''}. ${r.code ? '<span class="warn">Closed with an error</span>' : 'No errors'}`, r.log ? act('log', 'View log', 'btn s', false, r.log) : '')).join('')}</div>`, '');
+}
+async function logBox(name) {
+  const r = await call('read_log', name); if (r.error) return;
+  box('Log of that run', '<p>The newest lines are at the end. Your name and folders are taken out.</p><pre class="log" tabindex="0"></pre>', '<button class="btn main" data-copylog>Copy</button>');
+  const p = $('#modal pre'); p.textContent = r.text; p.scrollTop = p.scrollHeight;
 }
 const copyButtons = (from) => from.map((x) => `<button class="btn" data-copy="${esc(x.id)}"${held() ? ' disabled' : ''}>Copy from ${esc(x.name)}</button>`).join('');
 let told = false;
@@ -267,6 +285,9 @@ addEventListener('click', async (e) => {
   if (d.key) { waitKey = waitKey === d.key ? null : d.key; return draw(true); }
   if (d.go) { waitKey = null; tab = d.go; draw(true); if (S.custom_roster && !told && ready() && !S.running && TOOLS.includes(tab)) customBox(); return; }
   if (d.act) return doAct(d.act, d.value);
+  if ('copylog' in d) { await navigator.clipboard.writeText($('#modal pre').textContent).then(() => say('The log is copied'), () => say('Windows did not let ICEHOUSE copy it. Select the text and press Ctrl+C.', true)); return; }
+  if (d.set === 'cap') return call('set_engine', 'cap', +d.value);
+  if (d.set === 'priority') return call('set_priority', d.value);
   if (d.set) return call('set_engine', d.set, d.value);
   if (d.switch) return call('set_engine', d.switch, !t.classList.contains('on'));
   if (d.pref) return call('set_pref', d.pref, !t.classList.contains('on'));
@@ -276,6 +297,7 @@ addEventListener('change', async (e) => {
   if (t.id === 'language') return call('set_engine', 'language', v);
   if (t.id === 'sharpen') return call('set_engine', 'sharpen', +v);
   if (t.dataset.dead) return call('set_dead', t.dataset.dead, +v);
+  if (t.id === 'copy') { if (v !== '+add') return call('pick_game', v); await refresh(true); return call('choose_game'); }
   if (t.id !== 'engine') return;
   if (v === '+get') return call('get_engine');
   if (v !== '+add') {

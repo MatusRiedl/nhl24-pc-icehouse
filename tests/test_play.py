@@ -1,11 +1,12 @@
 import json
 import os
 import shutil
+import time
 
 import pytest
 
 from conftest import wait
-from icehouse import config, engines, saves
+from icehouse import config, engines, launch, saves
 
 
 def engine_at(folder, fake_exe, name, user=True):
@@ -43,14 +44,14 @@ def test_play_close_and_crash(ready, root):
     wait(lambda: ready.state()["last_run"])
     folder = os.path.dirname(exe)
     assert ran(exe) == ["--game", os.path.join(root, "game", "eboot.bin"), "--patch",
-                        os.path.join(folder, "user", "patches", "nhl24.xml"), f"cwd={folder}", "drain="]
+                        os.path.join(folder, "user", "patches", "nhl24.xml"), f"cwd={folder}", "drain=", "priority=Normal", "diag="]
     assert ready.state()["last_run"]["code"] == 0 and open(save).read() == "one"
     how(exe, 0, 3)
     ready.set_pref("stable", True)
     wait(lambda: not ready.state()["running"])
     assert ready.play() == {}
     wait(lambda: ready.state()["last_run"]["code"] == 3)
-    assert ran(exe)[-1] == "drain=1"
+    assert "drain=1" in ran(exe)
     assert not os.path.exists(os.environ["APPDATA"])
 
 
@@ -162,3 +163,51 @@ def test_a_custom_roster_can_be_set_aside(ready, root):
         saves.backup(root, engine, user, f"n{i:02}")
     assert len(saves.listing(root, engine)) == saves.KEEP + 1
     assert ready.restore(only) == {} and open(os.path.join(custom, "DATA")).read() == "mine"
+
+
+def test_runs_logs_and_priority(ready, root, monkeypatch):
+    monkeypatch.setattr(launch, "CRASHES", 2)
+    exe = engines.main_exe(root)
+    config.update(root, last_run={"seconds": 9, "code": 0, "ended": 1}, played=9)       # from before there was a list
+    assert [r["seconds"] for r in ready.state()["runs"]] == [9]
+    assert ready.set_priority("realtime")["error"] and ready.set_priority("higher") == {} and ready.set_pref("diag", True) == {}
+    for n in range(2, launch.CRASHES + 4):
+        how(exe, 0, 3)
+        assert ready.play() == {}
+        wait(lambda: len(ready.state()["runs"]) == n and not ready.state()["running"])
+        time.sleep(1.05)                            # a log's name has seconds in it
+    runs = ready.state()["runs"]
+    assert "priority=AboveNormal" in ran(exe) and "diag=1" in ran(exe)
+    assert len(runs) == launch.CRASHES + 3 and [bool(r["log"]) for r in runs] == [True] * launch.CRASHES + [False] * 3
+    text = ready.read_log(runs[0]["log"])["text"]
+    assert "log of" in text and root not in text
+    for name in ("..\\config.json", "nothing.log", None):
+        assert ready.read_log(name)["error"]
+
+
+def test_several_copies_of_the_game(ready, root, tmp_path, monkeypatch):
+    ours, other = os.path.join(root, "game"), str(tmp_path / "second" / "game")
+    shutil.copytree(ours, other)
+    shutil.copytree(ours + "-UPDATE", other + "-UPDATE")
+    assert [g["dir"] for g in ready.state()["games"]] == [ours]
+    monkeypatch.setattr(ready, "_pick", lambda *a, **k: os.path.dirname(other))
+    assert ready.choose_game() == {} and ready.state()["game_dir"] == other
+    assert ready.pick_game(ours) == {} and ready.state()["game_dir"] == ours
+    assert [(g["dir"], g["on"], g["ready"]) for g in ready.state()["games"]] == [(ours, True, True), (other, False, True)]
+    assert ready.pick_game(str(tmp_path))["error"] and ready.pick_game(other) == {}
+    os.rename(other, other + "x")
+    assert [g["found"] for g in ready.state()["games"]] == [True, False] and ready.pick_game(ours) == {} and ready.pick_game(other)["error"]
+    os.rename(other + "x", other)
+    assert ready.pick_game(other) == {} and ready.forget_game() == {}
+    assert [g["dir"] for g in ready.state()["games"]] == [ours] and os.path.isdir(other)
+
+
+def test_frame_rate_limit(ready, root):
+    path = os.path.join(os.path.dirname(engines.main_exe(root)), "user", "config.json")
+    assert ready.state()["engine"]["settings"]["cap"] == 60
+    assert ready.set_engine("cap", 120) == {} and ready.set_engine("fps", True) == {}
+    data = config.read_json(path)
+    assert data["GPU"]["vblank_frequency"] == 120 and data["General"]["show_fps_counter"] is True
+    for bad in (30, "120", True, None):
+        assert ready.set_engine("cap", bad)["error"]
+    assert ready.state()["engine"]["settings"]["cap"] == 120

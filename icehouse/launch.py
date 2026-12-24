@@ -9,6 +9,8 @@ from . import config, engines
 
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 LOG, LOG_PREVIOUS = "last-run.log", "previous-run.log"
+PRIORITY = {"higher": 0x8000, "high": 0x80}      # Windows' ABOVE_NORMAL and HIGH priority classes
+RUNS, CRASHES = 30, 5                            # runs on the list, and logs kept of runs that ended with an error
 
 
 def processes():
@@ -69,7 +71,7 @@ class Game:
                 name in known and parent != os.getpid() for name, parent in processes() or ()))
         return self._seen[1]
 
-    def start(self, command, env=None):
+    def start(self, command, env=None, priority="normal"):
         logs = os.path.join(self.root, "logs")
         os.makedirs(logs, exist_ok=True)
         log = os.path.join(logs, LOG)
@@ -77,7 +79,8 @@ class Game:
             shutil.move(log, os.path.join(logs, LOG_PREVIOUS))
         with open(log, "wb") as out:
             self.process = subprocess.Popen(command, cwd=os.path.dirname(command[0]), stdin=subprocess.DEVNULL, stdout=out,
-                                            stderr=subprocess.STDOUT, env=env, creationflags=NO_WINDOW)
+                                            stderr=subprocess.STDOUT, env=env,
+                                            creationflags=NO_WINDOW | PRIORITY.get(priority, 0))
         self.started = time.time()
         threading.Thread(target=self._wait, args=(self.process, self.started), daemon=True).start()
 
@@ -87,7 +90,22 @@ class Game:
         self.on_end(int(time.time() - started), code)
 
 
-def remember(root, seconds, code):
-    """The last run and the play time in all, for the Play tab."""
-    config.update(root, last_run={"seconds": seconds, "code": code, "ended": int(time.time())},
-                  played=int(config.load(root).get("played") or 0) + seconds)
+def remember(root, seconds, code, engine=None):
+    """The last runs and the play time in all, for the Play tab. A run that ended with an error keeps its log."""
+    prefs, run = config.load(root), {"seconds": seconds, "code": code, "ended": int(time.time()), "engine": engine}
+    if code:
+        logs, name = os.path.join(root, "logs"), time.strftime("crash-%Y%m%d-%H%M%S.log")
+        try:
+            shutil.copy2(os.path.join(logs, LOG), os.path.join(logs, name))
+            run["log"] = name
+            for old in sorted(n for n in os.listdir(logs) if n.startswith("crash-") and n.endswith(".log"))[:-CRASHES]:
+                os.remove(os.path.join(logs, old))
+        except OSError:
+            pass
+    config.update(root, last_run=run, runs=([run] + runs(prefs))[:RUNS], played=int(prefs.get("played") or 0) + seconds)
+
+
+def runs(prefs):
+    """The newest first. Before this list there was only last_run."""
+    found = prefs.get("runs") if isinstance(prefs.get("runs"), list) else [prefs.get("last_run")]
+    return [r for r in found if isinstance(r, dict) and "seconds" in r]

@@ -23,10 +23,10 @@ def scrub(text, folders):
     return text
 
 
-def _tail(path):
+def tail(path, size=TAIL):
     try:
         with open(path, "rb") as f:
-            f.seek(max(0, os.path.getsize(path) - TAIL))
+            f.seek(max(0, os.path.getsize(path) - size))
             return f.read().decode("utf-8", "replace")
     except OSError:
         return None
@@ -42,7 +42,7 @@ def make(root, facts, logs, folders):
         # the values are scrubbed before JSON doubles their backslashes
         z.writestr("report.txt", scrub(json.dumps(facts, indent=2, ensure_ascii=False).replace("\\\\", "\\"), folders))
         for name, log in logs.items():
-            text = _tail(log)
+            text = tail(log)
             if text is not None:
                 z.writestr(name, scrub(text, folders))
     os.replace(path + ".tmp", path)

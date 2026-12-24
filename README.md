@@ -37,14 +37,14 @@ More in [QUICKSTART](QUICKSTART.md).
 
 **Rosters, by ICEHOUSE**
 - 🏒 Trades, numbers, ratings, X-Factors and every line, saved into the game and read back to check
-- 📈 Player ratings from this week's real NHL games
+- 📈 Player ratings from this week's real NHL games, worked out every Monday if you like
 - 🔄 Rosters and lines compared with NHL.com and the AHL
 - ↩️ **Put back the game's roster** undoes all of it
 
 **Play**
 - 🎮 Your choice of engine: nhl24pc, ICEHOUSE's build, or a shadPS4 emulator you have
 - 💾 Your saves are backed up before every Play. The newest 10 stay. Put any of them back, or copy them to another engine
-- 🖥️ Display mode, window size, FSR, sharpening, VSync and more on one page
+- 🖥️ Display mode, window size, FSR, sharpening, VSync, a frame rate limit up to 144 and more on one page
 - ⌨️ Every key, and the dead zone of both sticks
 
 ## ⚠️ Known issues

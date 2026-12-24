@@ -20,6 +20,9 @@ The approved plan and the research are in `docs/` on the owner's PC (not in git:
 - The program is `NHL 24 Icehouse.exe` with the owner's badge as icon; the release zip is `NHL-24-Icehouse-v<ver>.zip`. The logo in the window stays ICEHOUSE.
 - Dropdown lists are drawn in the page (`web/picker.js`): WebView2's own list window stayed invisible on the owner's PC.
 - The US game has English and French only, so the page offers only those for it.
+- Weekly ratings and the roster check on start are off until the player switches them on, and only look: nothing is written without a click.
+- Render resolution is left out: the game keeps drawing 1920x1080 whatever it is set to. The frame rate limit is in: 120 fps in a match at the right clock speed.
+- ICEHOUSE's ratings stay as they are until the owner and ICEHOUSE agree on changes. Test and ideas: `docs/notes/ratings.md`.
 - A custom roster made in the game hides roster edits: the page says so and can set it aside after a backup.
 
 ## Status (2026-12-24)
@@ -30,8 +33,9 @@ The approved plan and the research are in `docs/` on the owner's PC (not in git:
 | 2 | Play: engines, launch, settings, backups, crash notice | Works with nhl24pc in the real game. ICEHOUSE's build and shadPS4 only with stand-ins: we have no copy |
 | 3 | Go/no-go for the ICEHOUSE helper | Go |
 | 4 | Roster, Lines, Ratings, Updates | Number and line change seen in the game, undo gives identical files. Weekly ratings applied and undone from the packed exe, and seen in the game. Roster updates from NHL.com only read back from the files, not looked at in the game |
-| 5 | Graphics and Controls | Display mode, window size, FSR, sharpening, smooth menus (30 or 60 fps), shader cache, language and a changed key seen to work. PS4 Pro mode gives a black screen and HDR is untested, so both are hidden unless already on. The game runs with VSync on and with stable mode on; what they change was not measured. One player for all pads, motion and stick dead zones need a controller: not tried |
+| 5 | Graphics and Controls | Display mode, window size, FSR, sharpening, smooth menus (30 or 60 fps), shader cache, language and a changed key seen to work. PS4 Pro mode gives a black screen and HDR is untested, so both are hidden unless already on. Frame rate limit 120 seen in a match (90 and 144 not tried), FPS counter seen. The game runs with VSync on and with stable mode on; what they change was not measured. One player for all pads, motion and stick dead zones need a controller: not tried |
 | 6 | Packaging, launcher updates, report, licences | Built. Tabs, report, self-update, Play, a ratings write and the real GitHub check done with the packed exe on this PC. The whole PKG install was run from source, from the packed exe up to 6 GB into the base game, then cancelled (fresh folder, PKGs elsewhere, no public release). Not tried on a clean PC |
+| 6b | What ICEHOUSE's launcher had and ours not | Done: roster check on start, weekly ratings, run list, log window, priority, several game copies. Left: their four picture switches (need their build), Discord status and overlay |
 | 7 | Release | Draft `v0.1.0` on GitHub with its text. Waits for its three files and the owner's Publish |
 
 **Engine and antivirus.** Microsoft Defender quarantines HajDEO's `NHL24-PC-v0.9.5.zip` as `Trojan:Win32/Suschil!rfn`. Most
@@ -45,6 +49,7 @@ Open: the licence of this repository; Ko-fi link; replacing Oodle; the European 
 launcher folders with letters outside the PC's own code page.
 
 ## Next steps
-1. Owner: add the three files to the draft release, then make the repository public and press Publish.
-2. After that: first start from the public release on a clean PC, up to Ready to play.
-3. Ask ICEHOUSE for: their nhl24 build, the mod files behind their unused mod switches, what the Stats tab should show, a Discord application id. Send them the three bugs we corrected. Gaps: `docs/notes/icehouse-gaps.md`.
+1. Owner: decide on better ratings (age step, softer goalies, equal limits; then Puck Peak projections and a nightly ratings file).
+2. Owner: add the three files to the draft release, then make the repository public and press Publish.
+3. After that: first start from the public release on a clean PC, up to Ready to play.
+4. Ask ICEHOUSE for: their nhl24 build, the mod files behind their unused mod switches, what the Stats tab should show, a Discord application id. Send them the three bugs we corrected. Gaps: `docs/notes/icehouse-gaps.md`.

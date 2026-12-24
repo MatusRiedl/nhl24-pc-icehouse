@@ -1,4 +1,5 @@
 """ICEHOUSE's roster tools as the launcher sees them, with a stand-in for the helper."""
+import datetime
 import os
 import sys
 import threading
@@ -35,7 +36,7 @@ def save(a):
 
 def test_news_and_clicks(tools):
     news = tools.tools_news(0)
-    assert news["state"] == "ready" and news["slices"]["rail"] == {"rows": ["EDM é"]}
+    assert news["state"] == "ready" and news["slices"]["rail"] ["rows"] == ["EDM é"]
     assert tools.tools_news(news["seq"])["slices"] == {}
     assert tools.tool("rail_team", ["é", 3]) == {"result": ["rail_team", ["é", 3]]}
     assert tools.tool("bad") == {"error": "No such player."}
@@ -107,3 +108,24 @@ def test_what_is_missing(launcher, root, tmp_path, monkeypatch):
     assert launcher.choose_oodle() == {} and need() is None
     config.update(root, game=str(tmp_path / "NHL24"))
     assert need() == "name" and "called game" in launcher.tools_open()["error"]
+
+
+def test_what_the_launcher_looks_up_by_itself(tools, root):
+    calls = lambda: (tools._tools.slice("called") or {}).get("names") or []
+    tools._auto()
+    assert calls() == []                                    # off until the player asks for it
+    config.update(root, auto_rosters=True, auto_ratings=True)
+    tools._auto()
+    wait(lambda: len(calls()) == 2)
+    assert calls() == ["update_check", "ratings_build"]
+    assert tools.state()["found"] == {"rosters": 5, "ratings": 1234}
+    tools._auto()                                           # this week's ratings are there now
+    wait(lambda: len(calls()) == 3)
+    assert calls()[2] == "update_check"
+
+
+def test_a_new_week_starts_on_monday():
+    day = datetime.date(2026, 12, 24)                       # a Thursday
+    week = lambda d: {"week": {"date": d}}
+    assert roster.week_due(None, day) and roster.week_due({"week": None}, day) and roster.week_due(week("2026-12-20"), day)
+    assert not roster.week_due(week("2026-12-21"), day) and not roster.week_due(week("2026-12-24"), day)

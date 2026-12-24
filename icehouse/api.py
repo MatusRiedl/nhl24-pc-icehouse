@@ -5,6 +5,7 @@ import contextlib
 import functools
 import os
 import threading
+import time
 import urllib.error
 import webbrowser
 
@@ -82,6 +83,7 @@ class Api:
         os.makedirs(self._root, exist_ok=True)
         threading.Thread(target=self._look, daemon=True).start()
         threading.Thread(target=self._watch, daemon=True).start()
+        threading.Thread(target=self._auto, daemon=True).start()
 
     def _finish(self):
         self._closed.set()
@@ -107,6 +109,26 @@ class Api:
     def _check(self):
         self._own = download.ours()
         self._newest = download.latest()
+
+    def _auto(self):
+        """What the player asked for on every start: a look at today's rosters, and new ratings once a week. ICEHOUSE's tools
+        only work it out; nothing goes into the game until the player presses the button on that tab."""
+        prefs = config.load(self._root)
+        if not (prefs["auto_rosters"] or prefs["auto_ratings"]):
+            return
+        if self._tools_state(install.installed(self._game_dir()))["need"] or self.tools_open().get("error"):
+            return
+        until = time.monotonic() + 120
+        while not (self._tools.slice("rail") or {}).get("loaded"):
+            if self._closed.wait(.5) or time.monotonic() > until or not self._tools.alive():
+                return
+        try:
+            if prefs["auto_rosters"]:
+                self._tools.call("update_check")
+            if prefs["auto_ratings"] and roster.week_due(self._tools.slice("ratings")):
+                self._tools.call("ratings_build")
+        except ValueError:                         # offline, or the game was started meanwhile: the tab says so
+            pass
 
     def _idle(self):
         """Nothing would be lost if the launcher started again now."""
@@ -161,10 +183,35 @@ class Api:
             "custom_roster": bool(engine["installed"] and saves.custom_rosters(user)),
             "job": self._job, "problem": self._problem,
             "running": mine or self._game.other(), "mine": mine, "elapsed": self._game.elapsed(),
-            "last_run": prefs.get("last_run"), "played": prefs.get("played") or 0,
+            "last_run": prefs.get("last_run"), "runs": self._runs(prefs), "played": prefs.get("played") or 0,
+            "games": self._games(prefs), "priority": self._priority(prefs), "found": self._tools.found(),
+            "diag": bool(prefs["diag"]), "auto_rosters": bool(prefs["auto_rosters"]), "auto_ratings": bool(prefs["auto_ratings"]),
             "backup": bool(prefs["backup"]), "hide": bool(prefs["hide"]), "stable": bool(prefs["stable"]),
             "backups": backups,
             "tools": self._tools_state(have), "pc": {**self._pc, "free": pc.free_gb(game)}}
+
+    def _runs(self, prefs):
+        logs = os.path.join(self._root, "logs")
+        out = [{**r, "log": r["log"] if r.get("log") and os.path.isfile(os.path.join(logs, r["log"])) else None} for r in launch.runs(prefs)]
+        if out and not out[0]["log"] and os.path.isfile(os.path.join(logs, launch.LOG)) and not self._game.mine():
+            out[0]["log"] = launch.LOG
+        return out
+
+    @staticmethod
+    def _priority(prefs):
+        return prefs.get("priority") if prefs.get("priority") in config.PRIORITIES else "normal"
+
+    def _games(self, prefs):
+        """Every game folder the player has used: ours first, the chosen one always on the list."""
+        ours, now = os.path.join(self._root, "game"), self._game_dir()
+        known = [p for p in prefs.get("games") or [] if isinstance(p, str)]
+        out = {}
+        for path in [ours, *known, now]:
+            have = install.installed(path)
+            if have or path == now or path in known:
+                out.setdefault(os.path.normcase(path), {"dir": path, "ours": path == ours, "found": bool(have),
+                                                        "ready": bool(have and have["ready"]), "on": os.path.normcase(path) == os.path.normcase(now)})
+        return list(out.values())
 
     def _own_update(self):
         """The version of a newer launcher; only the packed one can update itself."""
@@ -298,11 +345,39 @@ class Api:
         self._stop_tools()
         for path in (folder, os.path.join(folder, "game")):
             if install.installed(path):
-                config.update(self._root, game=None if os.path.normcase(path) == os.path.normcase(
-                    os.path.join(self._root, "game")) else path)
+                ours = os.path.normcase(path) == os.path.normcase(os.path.join(self._root, "game"))
+                known = [p for p in config.load(self._root).get("games") or [] if os.path.normcase(p) != os.path.normcase(path)]
+                config.update(self._root, game=None if ours else path, games=known if ours else known + [path])
                 self._problem = None
                 return
         raise ValueError("There is no unpacked NHL 24 in that folder (no eboot.bin).")
+
+    @_answer
+    def pick_game(self, path):
+        """Another copy of the game from the list. Unsaved roster edits belong to the copy they were made in."""
+        with self._lock:
+            self._free()
+            one = next((g for g in self._games(config.load(self._root)) if g["dir"] == path), None)
+            if not one or not one["found"]:
+                raise ValueError("There is no NHL 24 in that folder any more.")
+            n = self._tools.unsaved()
+            if n:
+                raise ValueError(f"You have {_edits(n)} not in the game yet. Save or drop them first.")
+            self._stop_tools()
+            config.update(self._root, game=None if one["ours"] else path)
+
+    @_answer
+    def forget_game(self):
+        """Take the chosen copy off the list. Its folder stays as it is."""
+        with self._lock:
+            self._free()
+            n = self._tools.unsaved()
+            if n:
+                raise ValueError(f"You have {_edits(n)} not in the game yet. Save or drop them first.")
+            self._stop_tools()
+            gone = os.path.normcase(self._game_dir())
+            left = [p for p in config.load(self._root).get("games") or [] if os.path.normcase(p) != gone]
+            config.update(self._root, game=None, games=left)
 
     # ---- engines
     @_answer
@@ -396,13 +471,14 @@ class Api:
             self._stop_tools()                     # the game needs the memory
             if config.load(self._root)["backup"]:
                 saves.backup(self._root, engine, user)
-            self._game.start(engines.command(engine, self._eboot()), engines.environment(engine, config.load(self._root)))
+            self._game.start(engines.command(engine, self._eboot()), engines.environment(engine, config.load(self._root)),
+                             self._priority(config.load(self._root)))
         if config.load(self._root)["hide"] and self._window:
             self._window.hide()
 
     def _ended(self, seconds, code):
         try:
-            launch.remember(self._root, seconds, code)
+            launch.remember(self._root, seconds, code, engines.chosen(self._root)["name"])
         finally:
             if self._window and not self._closed.is_set():
                 self._window.show()
@@ -467,6 +543,26 @@ class Api:
         config.update(self._root, **{name: value})
 
     @_answer
+    def set_priority(self, value):
+        if value not in config.PRIORITIES:
+            raise ValueError("Unknown setting.")
+        config.update(self._root, priority=value)
+
+    @_answer
+    def read_log(self, name):
+        """The end of a run's log for the page, without the player's name and folders: it gets pasted into Discord."""
+        if name not in [r["log"] for r in self._runs(config.load(self._root)) if r["log"]]:
+            raise ValueError("That log is not there any more.")
+        text = report.tail(os.path.join(self._root, "logs", name), 60_000)
+        if text is None:
+            raise ValueError("Windows did not let ICEHOUSE read that log.")
+        return {"text": report.scrub(text, self._folders())}
+
+    def _folders(self):
+        return {"game folder": self._game_dir(), "ICEHOUSE folder": self._root, "home": os.path.expanduser("~"),
+                "engine folder": os.path.dirname(engines.chosen(self._root)["exe"]), "PKG folder": config.load(self._root).get("pkgs")}
+
+    @_answer
     def set_engine(self, name, value):
         self._free()
         engine = engines.chosen(self._root)
@@ -520,9 +616,7 @@ class Api:
         files = {name: os.path.join(logs, name) for name in (launch.LOG, launch.LOG_PREVIOUS, "roster-tools.log")}
         if not state["engine"]["shared"]:          # the shared folder's log may be from another game
             files["engine.log"] = os.path.join(user, "log", "shad_log.txt")
-        path = report.make(self._root, facts, files, {"game folder": self._game_dir(), "ICEHOUSE folder": self._root,
-                                                      "engine folder": os.path.dirname(engine["exe"]),
-                                                      "PKG folder": config.load(self._root).get("pkgs")})
+        path = report.make(self._root, facts, files, self._folders())
         if self._window:
             os.startfile(logs)
         return {"name": os.path.basename(path)}

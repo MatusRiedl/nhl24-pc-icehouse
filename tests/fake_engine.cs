@@ -17,7 +17,7 @@ class Fake {
         var pkg = Arg(a, "--extract-pkg");
         if (pkg == null) {
             var here = AppDomain.CurrentDomain.BaseDirectory;
-            File.WriteAllText(Path.Combine(here, "ran.txt"), string.Join("\n", a) + "\ncwd=" + Environment.CurrentDirectory + "\ndrain=" + Environment.GetEnvironmentVariable("NHLPORT_READBACK_DRAIN"));
+            File.WriteAllText(Path.Combine(here, "ran.txt"), string.Join("\n", a) + "\ncwd=" + Environment.CurrentDirectory + "\ndrain=" + Environment.GetEnvironmentVariable("NHLPORT_READBACK_DRAIN") + "\npriority=" + System.Diagnostics.Process.GetCurrentProcess().PriorityClass + "\ndiag=" + Environment.GetEnvironmentVariable("NHLPORT_DIAG")); Console.WriteLine("log of " + Path.Combine(here, "x"));
             var how = Path.Combine(here, "how.txt"); var p = File.Exists(how) ? File.ReadAllText(how).Split(' ') : new[] { "0", "0" };
             Thread.Sleep(int.Parse(p[0])); return int.Parse(p[1]);
         }

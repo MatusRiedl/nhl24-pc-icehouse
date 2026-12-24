@@ -2,6 +2,7 @@
 
 All reading and writing of rosters is ICEHOUSE's own code in that program. It is never killed while it writes."""
 import contextlib
+import datetime
 import glob
 import hashlib
 import json
@@ -217,6 +218,14 @@ class Tools:
         with self._lock:
             return self._slices.get(name, (0, None))[1]
 
+    def found(self):
+        """What waits on the Updates and Ratings tabs, for the Play tab."""
+        if not self.alive():
+            return {"rosters": 0, "ratings": 0}
+        rosters, week = (self.slice("updates") or {}).get("roster") or {}, self.slice("ratings") or {}
+        return {"rosters": sum(_whole(c.get("value")) for c in rosters.get("counts") or []) if rosters.get("can_apply") else 0,
+                "ratings": _whole((week.get("week") or {}).get("changed")) if week.get("can_apply") else 0}
+
     def unsaved(self):
         return int((self.slice("save") or {}).get("edits_count") or 0) if self.alive() else 0
 
@@ -235,6 +244,21 @@ class Tools:
             return True
         except subprocess.TimeoutExpired:
             return False
+
+
+def _whole(n):
+    """ICEHOUSE writes 1234 as "1,234", or with the player's own separator."""
+    return int("".join(c for c in str(n) if c.isdigit()) or 0)
+
+
+def week_due(ratings, today=None):
+    """The ratings were last worked out before this week's Monday, or never."""
+    today = today or datetime.date.today()
+    try:
+        last = datetime.date.fromisoformat(((ratings or {}).get("week") or {}).get("date") or "")
+    except ValueError:
+        return True
+    return last < today - datetime.timedelta(days=today.weekday())
 
 
 def known_build():
