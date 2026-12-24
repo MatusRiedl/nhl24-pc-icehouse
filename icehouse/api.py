@@ -21,6 +21,8 @@ def _said(e):
         return f"GitHub answered with error {e.code}. Try again later."
     if isinstance(e, (urllib.error.URLError, ConnectionError, TimeoutError)):
         return "No connection to GitHub. Check your internet and try again."
+    if getattr(e, "winerror", None) in (225, 226):
+        return download.BLOCKED.format(os.path.basename(e.filename or "a file"))
     if isinstance(e, OSError):
         return f"Windows did not allow it: {e.strerror or e}" + (f" ({e.filename})" if e.filename else "")
     return f"Something went wrong: {e or type(e).__name__}"

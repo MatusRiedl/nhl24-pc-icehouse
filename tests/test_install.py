@@ -163,3 +163,12 @@ def test_bad_zip_changes_nothing(root, tmp_path):
     with pytest.raises(ValueError):
         engines.install(root, str(bad), "1")
     assert not os.path.exists(engines.main_folder(root)) and not (tmp_path / "ICEHOUSE" / "evil.txt").exists()
+
+
+def test_antivirus_block_is_said_plainly(launcher, root, tmp_path, monkeypatch):
+    """Defender lets the download be written, then nobody can read it: open() says "Invalid argument"."""
+    def held(path):
+        raise OSError(22, "Invalid argument", path)
+    monkeypatch.setattr(download, "sha256", held)
+    s = go(launcher, root, pkgs(tmp_path, a=BASE, b=UPDATE))
+    assert "antivirus blocked" in s["problem"] and not s["game"] and not s["main_version"]

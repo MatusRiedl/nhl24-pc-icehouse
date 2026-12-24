@@ -18,7 +18,7 @@ The approved plan and the research are in `docs/` on the owner's PC (not in git:
 | # | Milestone | Status |
 |---|---|---|
 | 0 | Repository | Local commit done. GitHub repository not made yet |
-| 1 | Window, engine download, PKG folder to ready | Built, tested with a stand-in engine. Not run with real PKGs |
+| 1 | Window, engine download, PKG folder to ready | Built, tested with a stand-in engine. First real try 2026-12-24: **Defender quarantined the engine download**, no PKG read yet |
 | 2 | Play: engines, launch, settings, backups, crash notice | Built, tested with stand-ins. No real launch yet |
 | 3 | Go/no-go for the IceHouse helper | Not started, needs the .NET 8 SDK |
 | 4 | Roster, Lines, Ratings, Updates | Pages say "not in this version yet" |
@@ -26,11 +26,17 @@ The approved plan and the research are in `docs/` on the owner's PC (not in git:
 | 6 | Packaging, launcher updates, report, licences | Build script only |
 | 7 | Release | Not started |
 
+**Blocked: antivirus.** Microsoft Defender (signatures 1.467.149.0) quarantines `NHL24-PC-v0.9.5.zip` as
+`Trojan:Win32/Suschil!rfn`. VirusTotal: zip 7/64 (10 days old, Microsoft clean then), inside it `launcher.exe` 24/63
+(scanned today) and `nhl24.exe` 1/67 (2026-12-20). We only need `nhl24.exe`. Not proven to be a false alarm. The launcher never works around
+antivirus and never asks players to turn it off; it says what happened. Way out: a clean release from HajDEO, best one zip
+without `launcher.exe`, built on GitHub Actions; or our own build of `nhl24.exe` from the source.
+
 Open: which exit code nhl24pc gives when its window is closed (the crash notice depends on it); copying saves between
 engines (planned, not built); PKG or launcher folders with letters outside the PC's own code page (nhl24pc may not
 open them); Faceoff's blank-window guard (RTSS); the licence of this repository; Discord and Ko-fi links; app icon.
 
 ## Next 3 steps
 1. Make the private GitHub repository and push.
-2. First real install from the PKG folder with nhl24pc v0.9.5, then the first real launch.
+2. Get an nhl24pc that Defender accepts (see Blocked), then the first real install and the first real launch.
 3. .NET 8 SDK and the small helper test (milestone 3).

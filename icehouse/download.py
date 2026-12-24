@@ -1,4 +1,5 @@
 """nhl24pc's newest release on GitHub, and downloads that are always checked (SHA-256) and can go on after a break."""
+import errno
 import hashlib
 import json
 import os
@@ -12,6 +13,8 @@ RELEASES = "https://api.github.com/repos/HajDEO/nhl24pc/releases/latest"
 ASSET = re.compile(r"NHL24-PC-v[\d.]+\.zip")
 MAX_BYTES = 1024 ** 3
 TIMEOUT = 20
+BLOCKED = ("Your antivirus blocked {}, so nothing was installed. The name of what it found is in its history "
+           "(Windows Security, Protection history).")
 
 
 class Cancelled(Exception):
@@ -48,6 +51,11 @@ def sha256(path):
     return h.hexdigest()
 
 
+def blocked(e):
+    """Whether antivirus stopped this. Windows says 225 or 226; Python's own open() only passes on "Invalid argument"."""
+    return isinstance(e, OSError) and (getattr(e, "winerror", None) in (225, 226) or e.errno == errno.EINVAL)
+
+
 def fetch(folder, info, progress=None, cancel=None):
     """Download info["url"] into folder; returns the path. A broken connection leaves <name>.<sha>.part to go on from; a
     wrong checksum leaves nothing."""
@@ -82,8 +90,15 @@ def fetch(folder, info, progress=None, cancel=None):
                     progress(done, total)
     if total and done < total:
         raise ConnectionError("The connection dropped. Try again, it goes on from here.")
-    if sha256(part) != info["sha256"]:
+    try:
+        good = sha256(part) == info["sha256"]
+        if good:
+            os.replace(part, final)
+    except OSError as e:
+        if blocked(e) or not os.path.exists(part):
+            raise ValueError(BLOCKED.format(os.path.basename(final))) from e
+        raise
+    if not good:
         os.remove(part)
         raise ValueError("The download was damaged. Try again.")
-    os.replace(part, final)
     return final

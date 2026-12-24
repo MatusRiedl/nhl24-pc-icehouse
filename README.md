@@ -36,6 +36,7 @@ A launcher by [ICEHOUSE and Puck Peak](#-credits), with [nhl24pc](https://github
 ## ⚠️ Known issues
 
 - Not tried with the real game yet: the tests use a stand-in for the engine.
+- Microsoft Defender blocks the download of nhl24pc v0.9.5, so set-up stops there. We are looking into it.
 - ICEHOUSE's build and shadPS4 can be added, but NHL 24 has not been tried with them from this launcher.
 - The European version (CUSA37934) is untested.
 
