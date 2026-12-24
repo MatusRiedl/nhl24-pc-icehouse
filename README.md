@@ -8,13 +8,15 @@ A launcher by [ICEHOUSE and Puck Peak](#-credits), with [nhl24pc](https://github
 
 > **You need your own copy of NHL 24.** ICEHOUSE has no game files and doesn't tell you where to get them.
 
+Discord: [Puck Peak](https://gg.puckpeak.com) · [Ice House](https://discord.gg/CjRw5SpDd2)
+
 [What's new](CHANGELOG.md) · [Known issues](#-known-issues) · [Build it yourself](#-build-it-yourself) · [Licences](THIRD-PARTY.txt)
 
 ## 🚀 Get started
 
 1. Download `ICEHOUSE-v….zip` from [Releases](https://github.com/MatusRiedl/nhl24-pc-icehouse/releases/latest), unpack it and put `ICEHOUSE.exe` in a folder of its own on a drive with about 45 GB free.
 2. Start it and press **Choose PKG folder**. Point to the folder with your base game and 1.60 update.
-3. Wait. ICEHOUSE downloads the game engine, checks it, and installs both PKGs.
+3. Wait. ICEHOUSE puts the game engine in place and installs both PKGs.
 4. Press **Play NHL 24**.
 
 More in [QUICKSTART](QUICKSTART.md).
@@ -45,7 +47,7 @@ More in [QUICKSTART](QUICKSTART.md).
 
 ## ⚠️ Known issues
 
-- **Microsoft Defender blocks HajDEO's own download of nhl24pc v0.9.5.** ICEHOUSE uses our build of the same source, without the `launcher.exe` that most antivirus programs flag. If your antivirus blocks a file, ICEHOUSE stops and tells you; it never works around antivirus.
+- **Microsoft Defender blocks HajDEO's own download of nhl24pc v0.9.5.** ICEHOUSE comes with our build of the same source, without the `launcher.exe` that most antivirus programs flag. If your antivirus blocks a file, ICEHOUSE stops and tells you; it never works around antivirus.
 - **The roster tools need one file from your own ICEHOUSE roster launcher** (`oo2core_9_win64.dll`). It is a commercial library that we may not give out.
 - **A custom roster made in the game hides roster edits.** ICEHOUSE tells you and can set it aside, after a backup.
 - This is a first version, tried on one PC.
@@ -71,5 +73,7 @@ This runs the tests and makes `dist\ICEHOUSE.exe` and the zip for players. To ru
 - **ICEHOUSE**: rosters, lines and ratings
 - **Puck Peak**: the launcher
 - **[HajDEO](https://github.com/HajDEO/nhl24pc)**: nhl24pc, the game engine, built on **[shadPS4](https://github.com/shadps4-emu/shadPS4)**
+
+Other games: [NHL Legacy](https://github.com/MatusRiedl/nhl-legacy-pc-online-blueline) · [NHL 19](https://github.com/MatusRiedl/nhl19-pc-online-overtime) · [NHL 27](https://github.com/MatusRiedl/nhl27-pc-faceoff)
 
 Not affiliated with EA SPORTS, the NHL or Sony.

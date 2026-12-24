@@ -95,7 +95,7 @@ function setup() {
   return `<div class="page p-play"><section class="card">${S.problem ? `<div class="notice bad"><span>${esc(S.problem)}</span>${S.pkgs && !S.waiting ? act('install', 'Try again', 'btn s push') : ''}</div>` : ''}
     <div class="pick">${body}</div>${j ? '' : `<div class="foot"><span class="hint">Already unpacked?</span>${act('choose_game', 'Use a folder I have', 'link')}</div>`}</section>
     <div class="col">${card('This PC', '', `<div style="padding:0 20px 14px">${pcRows()}${kv('Free space', `${S.pc.free} GB${mark(S.pc.free >= 45 || j || S.game)}`)}</div>`)}
-    ${card('Good to know', '', '<p class="pp">The first picture takes about half a minute. The first minutes stutter while shaders compile, then it gets smooth.</p><p class="pp">The game engine is nhl24pc by HajDEO. ICEHOUSE downloads it from GitHub and checks it.</p>')}</div></div>`;
+    ${card('Good to know', '', '<p class="pp">The first picture takes about half a minute. The first minutes stutter while shaders compile, then it gets smooth.</p><p class="pp">The game engine is nhl24pc by HajDEO. It comes with ICEHOUSE; newer versions are on the Updates tab.</p>')}</div></div>`;
 }
 
 function play() {
@@ -185,7 +185,6 @@ function top() {
   const j = S.job, run = S.running, b = $('#play'), p = j ? share(j) : null, off = !ready() || !S.engine.installed || held();
   b.disabled = !!off; b.className = 'play' + (run ? ' running' : '');
   b.innerHTML = run ? `Playing${S.mine ? ' ' + clock(S.elapsed) : ''}` : j ? `Installing${p === null ? '' : ` ${p}%`}` : `${off ? '' : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3l15 9-15 9z"/></svg>'}Play NHL 24`;
-  $('#gamever').textContent = S.game ? `${S.game.id}, version ${S.game.version}` : 'Not installed yet';
   $('#ver').textContent = `ICEHOUSE ${S.version}`;
   $('#status').innerHTML = note ? `<span class="${note.bad ? 'err' : 'ok'}">${esc(note.text)}</span>` : TOOLS.includes(tab) && open() && toolStatus?.text ? `<span class="${{ bad: 'err', error: 'err', caution: 'warn', warning: 'warn', good: 'ok' }[toolStatus.tone] || ''}">${esc(toolStatus.text)}</span>`
     : S.tools.busy ? 'ICEHOUSE is changing the rosters in your game'
@@ -257,6 +256,7 @@ addEventListener('click', async (e) => {
   if (e.target.id === 'modal') return closeBox();
   const t = e.target.closest('button'); if (!t || t.disabled || !S) return;
   const d = t.dataset;
+  if (d.link) return call('open_link', d.link);
   if (t.id === 'play') { t.disabled = true; return start(); }
   if ('close' in d) return closeBox();
   if ('playyes' in d) { closeBox(); return start(true); }

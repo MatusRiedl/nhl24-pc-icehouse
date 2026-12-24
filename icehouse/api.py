@@ -6,12 +6,20 @@ import functools
 import os
 import threading
 import urllib.error
+import webbrowser
 
 from . import __version__, config, controls, download, engines, home, install, launch, pc, report, roster, saves, update
 
 RUNNING = "NHL 24 is running. Close it first."
 BUSY = "Something is still being installed."
 WRITING = "ICEHOUSE is still changing the rosters in your game. Wait until it is done."
+LINKS = {                            # the only pages the launcher opens, in the player's own browser
+    "blueline": "https://github.com/MatusRiedl/nhl-legacy-pc-online-blueline",
+    "overtime": "https://github.com/MatusRiedl/nhl19-pc-online-overtime",
+    "faceoff": "https://github.com/MatusRiedl/nhl27-pc-faceoff",
+    "puckpeak": "https://gg.puckpeak.com",               # leads to the Puck Peak Discord
+    "icehouse": "https://discord.gg/CjRw5SpDd2",
+}
 WATCH_S = 5                          # how often to look for a missing update in the player's PKG folder
 
 
@@ -210,6 +218,10 @@ class Api:
     def _get_engine(self):
         """Download the newest nhl24pc, check it and put it in place."""
         self._say("Getting the game engine, nhl24pc", 0, 0)
+        ours = download.packed_engine()
+        if ours and not os.path.isfile(engines.main_exe(self._root)):        # the first one needs no download
+            self._say(f"Installing nhl24pc v{ours[1]}", 0, 0)
+            return engines.install(self._root, *ours)
         info = self._newest = download.latest()
         text = f"Downloading nhl24pc v{info['version']}"
         path = download.fetch(os.path.join(self._root, "engines", ".downloads"), info,
@@ -521,6 +533,12 @@ class Api:
             self._free()
             engine = engines.chosen(self._root)
             saves.set_rosters_aside(self._root, engine, engines.user_dir(engine))
+
+    @_answer
+    def open_link(self, name):
+        if name not in LINKS:
+            raise ValueError("ICEHOUSE doesn't know that page.")
+        webbrowser.open(LINKS[name])
 
     @_answer
     def open(self, what):

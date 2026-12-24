@@ -31,9 +31,6 @@ button:disabled { cursor: not-allowed; }
 
 /* header */
 .top { position: relative; z-index: 3; flex: none; height: 76px; }
-.copy { position: absolute; left: 28px; top: 17px; height: 42px; display: flex; align-items: center; gap: 11px; padding: 0 14px 0 6px; background: var(--well); border: 1px solid var(--line); border-radius: 3px; }
-.copy .n24 { width: 38px; height: 30px; display: grid; place-items: center; background: #fff; color: #0A0B14; font: 700 20px/1 var(--tall); border-radius: 2px; }
-.copy b { display: block; font-size: 13px; line-height: 1.2; } .copy small { color: var(--text-2); font-size: 12px; }
 .brand { position: absolute; left: 50%; top: 13px; transform: translateX(-50%); text-align: center; white-space: nowrap; }
 .word { font-size: 34px; line-height: 1; font-weight: 700; font-style: italic; letter-spacing: .06em; }
 .word b { color: var(--accent); }
@@ -44,6 +41,45 @@ button:disabled { cursor: not-allowed; }
 .play svg { width: 13px; height: 13px; fill: currentColor; }
 .play:disabled { background: #1A1E2B; color: var(--text-3); box-shadow: inset 0 0 0 1px var(--line); }
 .play.running { background: #0C2019; color: var(--good); box-shadow: inset 0 0 0 1px rgba(61, 214, 140, .5); }
+
+/* the other games' launchers: Puck Peak's app dock kit (order, names and texts are the same in every app) */
+.appdock { position: absolute; top: 17px; left: 28px; z-index: 3; display: flex; align-items: stretch; height: 42px; text-align: left; }
+.appdock .dk { --c: #9AA3B2; --glow: transparent; position: relative; display: flex; align-items: center; gap: 8px;
+  padding: 0 14px 0 6px; border: 0; cursor: pointer; font-family: var(--font-head, 'Titillium Web', 'Segoe UI', sans-serif);
+  font-weight: 700; font-size: 15px; letter-spacing: .1em; text-transform: uppercase; color: #fff; white-space: nowrap;
+  transition: filter .15s ease; }
+.appdock .dk img { width: 32px; height: 32px; flex: none; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .5)); }
+.appdock .dk b i { font-style: normal; }
+/* outer corners round, inner corners square: one bar */
+.appdock .dk:first-child { border-radius: 4px 0 0 4px; }
+.appdock .dk:last-child { border-radius: 0 4px 4px 0; }
+/* grey until pointed at, then in each app's own colour */
+.appdock .dk.blue { --c: #1FA3E8; --glow: rgba(31, 163, 232, .45); --fill: linear-gradient(180deg, #2BB0F0, #1478C2); }
+.appdock .dk.orange { --c: #FF8A3D; --glow: rgba(255, 122, 26, .45); --fill: linear-gradient(180deg, #FF8A3D, #D9520F); }
+.appdock .dk.red { --c: #E8263A; --glow: rgba(232, 38, 58, .45); --fill: linear-gradient(180deg, #F03A4C, #B5182A); }
+.appdock .dk { background: #23272f; color: #B1BAC1; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16); }
+.appdock .dk img { filter: grayscale(.85) brightness(.85); opacity: .8; }
+.appdock .dk:hover, .appdock .dk:focus-visible { outline: none; background: var(--fill); color: #fff;
+  box-shadow: 0 4px 14px var(--glow), inset 0 1px 0 rgba(255, 255, 255, .25); }
+.appdock .dk:hover img, .appdock .dk:focus-visible img { filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .5)); opacity: 1; }
+.appdock .dk:active { transform: translateY(1px); }
+/* the hover card under each button, framed in that app's colour */
+.appdock .tip { position: absolute; top: calc(100% + 18px); left: 0; width: 290px; text-align: left; padding: 10px 12px; border-radius: 4px;
+  background: #161a21; box-shadow: inset 0 0 0 1px var(--c), 0 10px 30px rgba(0, 0, 0, .6); pointer-events: none;
+  opacity: 0; transform: translateY(-4px); transition: opacity .15s ease, transform .15s ease;
+  font-family: var(--font, 'Titillium Web', 'Segoe UI', sans-serif); font-weight: 400; letter-spacing: 0;
+  text-transform: none; white-space: normal; }
+.appdock .dk:hover .tip, .appdock .dk:focus-visible .tip { opacity: 1; transform: none; }
+.appdock .tip strong { display: block; font-family: var(--font-head, 'Titillium Web', 'Segoe UI', sans-serif); font-weight: 700;
+  font-size: 13px; letter-spacing: .1em; text-transform: uppercase; color: var(--c); }
+.appdock .tip span { display: block; margin-top: 5px; font-size: 12.5px; line-height: 1.45; color: #D5DAE3; }
+@media (max-width: 1400px) { .appdock .dk { padding: 0 9px 0 5px; gap: 6px; font-size: 12.5px; letter-spacing: .05em; } .appdock .dk img { width: 26px; height: 26px; } .appdock .dk b i { display: none; } }
+
+/* the two Discords, under the tabs on every page */
+.invite { position: relative; z-index: 1; flex: none; display: flex; justify-content: center; align-items: center; gap: 10px; margin: -2px 0 12px; font-size: 13.5px; color: var(--text-2); }
+.invite button { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 14px 0 11px; border-radius: 3px; background: #5865F2; color: #fff; font-size: 13.5px; font-weight: 700; white-space: nowrap; }
+.invite button:hover { filter: brightness(1.12); }
+.invite svg { width: 17px; height: 17px; fill: currentColor; }
 
 /* tabs: the active one is a solid block, like the game's menu */
 .tabs { position: relative; z-index: 2; flex: none; display: flex; justify-content: center; align-items: center; gap: 4px; padding: 2px 16px 12px; }

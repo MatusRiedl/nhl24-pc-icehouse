@@ -4,6 +4,7 @@ In this repository and in the exe
   Titillium Web (fonts)      SIL Open Font License 1.1, see icehouse/web/fonts/OFL.txt
   ICEHOUSE's roster pages    MIT, (c) 2026 Iksperial, see icehouse/web/tools/LICENSE-PuckPeak.txt
   React 18, htm              MIT, Apache 2.0, see icehouse/web/tools/vendor/LICENSES.txt
+  Discord's mark             CC0, from simple-icons
 In the exe
   ICEHOUSE's roster tools    By ICEHOUSE, used with their approval. Their source is not in this repository.
   .NET 8 runtime             MIT, (c) .NET Foundation and Contributors
@@ -15,7 +16,7 @@ In the exe
   Python                     PSF License
   pywebview                  BSD 3-Clause
   PyInstaller (bootloader)   GPL 2.0 with an exception for the programs it packs
-Downloaded by the launcher from our Releases page (or HajDEO's), never part of this repository
+In the exe as a separate program (newer versions come from our Releases page or HajDEO's), not in this repository
   nhl24pc by HajDEO          GPL 2.0, built on shadPS4. Source: https://github.com/HajDEO/nhl24pc
                              Our build is the unchanged v0.9.5 source without its launcher.exe. That source, with its
                              libraries, is on the same release. ICEHOUSE starts it as a separate program.

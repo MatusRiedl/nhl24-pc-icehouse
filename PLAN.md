@@ -15,6 +15,8 @@ The approved plan and the research are in `docs/` on the owner's PC (not in git:
 - ICEHOUSE's own tools and page run in a .NET 8 helper (`icehouse-engine.exe`), packed in the exe and unpacked on first use. It is tied to ICEHOUSE's launcher 2026-12-24 v5: `build_helper.ps1` stops for any other version.
 - Oodle (`oo2core_9_win64.dll`) is never packed. The player points to their own ICEHOUSE folder.
 - Our releases carry two files: `ICEHOUSE-v<ver>.zip` (launcher updates) and `NHL24-PC-v<ver>-icehouse.zip` (our build of nhl24pc, preferred over HajDEO's zip).
+- Our build of the engine is inside `ICEHOUSE.exe` too, so the first set-up needs no download. Updates are still downloaded.
+- Top left: Puck Peak's app dock (NHL Legacy, NHL 19, NHL 27) from the shared kit. Under the tabs: both Discords.
 - The US game has English and French only, so the page offers only those for it.
 - A custom roster made in the game hides roster edits: the page says so and can set it aside after a backup.
 
@@ -27,17 +29,17 @@ The approved plan and the research are in `docs/` on the owner's PC (not in git:
 | 3 | Go/no-go for the ICEHOUSE helper | Go |
 | 4 | Roster, Lines, Ratings, Updates | Number and line change seen in the game, undo gives identical files. Weekly ratings applied and undone from the packed exe, and seen in the game. Roster updates from NHL.com only read back from the files, not looked at in the game |
 | 5 | Graphics and Controls | Display mode, window size, FSR, sharpening, smooth menus (30 or 60 fps), shader cache, language and a changed key seen to work. PS4 Pro mode gives a black screen and HDR is untested, so both are hidden unless already on. The game runs with VSync on and with stable mode on; what they change was not measured. One player for all pads, motion and stick dead zones need a controller: not tried |
-| 6 | Packaging, launcher updates, report, licences | Built. Tabs, report, self-update, Play, a ratings write and the real GitHub check done with the packed exe on this PC. The whole PKG install was run from source, from the packed exe only up to the folder dialog. Not tried on a clean PC |
+| 6 | Packaging, launcher updates, report, licences | Built. Tabs, report, self-update, Play, a ratings write and the real GitHub check done with the packed exe on this PC. The whole PKG install was run from source, from the packed exe up to 6 GB into the base game, then cancelled (fresh folder, PKGs elsewhere, no public release). Not tried on a clean PC |
 | 7 | Release | Draft `v0.1.0` on GitHub with its text. Waits for its three files and the owner's Publish |
 
 **Engine and antivirus.** Microsoft Defender quarantines HajDEO's `NHL24-PC-v0.9.5.zip` as `Trojan:Win32/Suschil!rfn`. Most
 VirusTotal flags are on its `launcher.exe`, which we don't need. Not proven to be a false alarm. `packaging/build_engine.ps1`
 builds `nhl24.exe` from the same v0.9.5 source without `launcher.exe`; Defender finds nothing in it. The owner said yes
 to hosting our build (2026-12-24). It goes on our release with its licence and its full source (`packaging/zip_source.py`).
-**Players stay blocked until that release is public.** It must not be marked pre-release: the launcher asks GitHub for the
+Since our build is inside the exe, players no longer depend on that download for the first set-up. The release must not be marked pre-release: the launcher asks GitHub for the
 latest full release. The launcher never works around antivirus.
 
-Open: the licence of this repository; Discord and Ko-fi links; app icon; replacing Oodle; the European version; PKG or
+Open: the licence of this repository; Ko-fi link; app icon; replacing Oodle; the European version; PKG or
 launcher folders with letters outside the PC's own code page.
 
 ## Next steps

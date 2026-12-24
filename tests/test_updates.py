@@ -1,6 +1,7 @@
 import hashlib
 import json
 import os
+import re
 import shutil
 import sys
 import zipfile
@@ -31,6 +32,35 @@ def test_our_engine_build_comes_first(launcher, server, engine_zip, root):
     wait(lambda: not launcher.state()["job"])
     s = launcher.state()
     assert s["problem"] is None and s["main_version"] == "0.9.6" and not s["engine_update"]
+
+
+def test_the_packed_engine_needs_no_download(launcher, root, engine_zip, tmp_path, monkeypatch):
+    """The first set-up takes our engine out of the exe, even offline; a newer one is still a download."""
+    inside = tmp_path / "exe"
+    inside.mkdir()
+    shutil.copy(engine_zip, inside / "NHL24-PC-v0.9.4-icehouse.zip")
+    monkeypatch.setattr(sys, "_MEIPASS", str(inside), raising=False)
+    online = os.environ["ICEHOUSE_RELEASES"]
+    monkeypatch.setenv("ICEHOUSE_RELEASES", "http://127.0.0.1:9/no")
+    monkeypatch.setenv("ICEHOUSE_OWN_RELEASES", "http://127.0.0.1:9/no")
+    assert launcher.get_engine() == {}
+    wait(lambda: not launcher.state()["job"])
+    s = launcher.state()
+    assert s["problem"] is None and s["main_version"] == "0.9.4" and os.listdir(inside) == ["NHL24-PC-v0.9.4-icehouse.zip"]
+    monkeypatch.setenv("ICEHOUSE_RELEASES", online)
+    monkeypatch.setenv("ICEHOUSE_OWN_RELEASES", online.replace("latest", "own"))
+    assert launcher.get_engine() == {}
+    wait(lambda: not launcher.state()["job"])
+    assert launcher.state()["main_version"] == "0.9.5"
+
+
+def test_links_open_only_our_pages(launcher, monkeypatch):
+    opened = []
+    monkeypatch.setattr(api.webbrowser, "open", opened.append)
+    page = open(os.path.join(os.path.dirname(api.__file__), "web", "index.html"), encoding="utf-8").read()
+    assert sorted(re.findall(r'data-link="(\w+)"', page)) == sorted(api.LINKS)
+    assert all(launcher.open_link(n) == {} for n in api.LINKS) and opened == list(api.LINKS.values())
+    assert "error" in launcher.open_link("https://example.com") and len(opened) == 5
 
 
 def test_the_launcher_updates_itself(launcher, server, tmp_path, monkeypatch):

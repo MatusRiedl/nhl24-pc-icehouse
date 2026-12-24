@@ -1,10 +1,12 @@
 # Build dist\ICEHOUSE.exe (one file, no console).
-#   powershell -ExecutionPolicy Bypass -File packaging\build.ps1
+#   powershell -ExecutionPolicy Bypass -File packaging\build.ps1 [-Dist folder]
+param([string]$Dist = 'dist')
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 $py = Join-Path $root '.venv\Scripts\python.exe'
-if (Get-Process -Name ICEHOUSE -ErrorAction SilentlyContinue) { throw "Close ICEHOUSE first." }
+$exe = Join-Path $root "$Dist\ICEHOUSE.exe"
+if (Get-Process -Name ICEHOUSE -ErrorAction SilentlyContinue | Where-Object Path -eq $exe) { throw "Close $exe first." }
 if (-not (Test-Path $py)) { python -m venv .venv }
 & $py -m pip install --quiet --disable-pip-version-check "pywebview==6.2.1" pyinstaller pillow pytest
 if ($LASTEXITCODE -ne 0) { throw "could not install the build tools" }
@@ -17,9 +19,12 @@ if (-not (Test-Path (Join-Path $helper 'icehouse-engine.exe'))) { throw 'Run pac
 if (Get-ChildItem $helper -Recurse -Filter 'oo2core*') { throw 'Oodle is in helper\out. It must never be packed.' }
 & $py packaging\zip_helper.py $helper build\helper.zip
 if ($LASTEXITCODE -ne 0) { throw "could not pack the helper" }
+# Our build of the engine goes in too, so the first set-up needs no download
+$engine = @(Get-Item (Join-Path $root 'engine-build\NHL24-PC-v*-icehouse.zip') -ErrorAction SilentlyContinue)
+if ($engine.Count -ne 1) { throw 'Run packaging\build_engine.ps1 first (one engine zip in engine-build).' }
 & $py -m PyInstaller --noconfirm --clean --onefile --noconsole --name ICEHOUSE --add-data "$web;icehouse\web" `
-    --add-data "$root\build\helper.zip;." --add-data "$root\build\helper.zip.sha256;." --version-file "$root\build\version.txt" `
-    --paths $root --distpath dist --workpath build\pyinstaller --specpath build --log-level WARN packaging\icehouse_main.py
+    --add-data "$root\build\helper.zip;." --add-data "$root\build\helper.zip.sha256;." --add-data "$($engine[0].FullName);." --version-file "$root\build\version.txt" `
+    --paths $root --distpath $Dist --workpath build\pyinstaller --specpath build --log-level WARN packaging\icehouse_main.py
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed" }
-& $py packaging\zip_release.py
+& $py packaging\zip_release.py $Dist
 if ($LASTEXITCODE -ne 0) { throw "could not make the release zip" }

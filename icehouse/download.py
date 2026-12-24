@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import re
+import sys
 import urllib.error
 import urllib.request
 
@@ -61,6 +62,15 @@ def latest():
     """The game engine: our build of HajDEO's source when our release has one (antivirus programs flag the launcher.exe in
     HajDEO's zip, which ours leaves out), else HajDEO's own."""
     return ours(ASSET) or release(_answer(os.environ.get("ICEHOUSE_RELEASES") or RELEASES))
+
+
+def packed_engine():
+    """(path, version) of the engine zip inside our own exe (packaging/build.ps1), else None."""
+    folder = getattr(sys, "_MEIPASS", None)
+    for name in os.listdir(folder) if folder else ():
+        if m := ASSET.fullmatch(name):
+            return os.path.join(folder, name), m[1]
+    return None
 
 
 def sha256(path):
