@@ -15,8 +15,10 @@ In the exe
   Python                     PSF License
   pywebview                  BSD 3-Clause
   PyInstaller (bootloader)   GPL 2.0 with an exception for the programs it packs
-Downloaded by the launcher from its own page, never part of this repository
+Downloaded by the launcher from our Releases page (or HajDEO's), never part of this repository
   nhl24pc by HajDEO          GPL 2.0, built on shadPS4. Source: https://github.com/HajDEO/nhl24pc
-                             ICEHOUSE starts it as a separate program.
+                             Our build is the unchanged v0.9.5 source without its launcher.exe. That source, with its
+                             libraries, is on the same release. ICEHOUSE starts it as a separate program.
+                             FFmpeg in it is shadPS4's ready-made build: https://github.com/shadps4-emu/ext-ffmpeg-core
 Never included
   Oodle (oo2core_9_win64.dll)  Commercial. ICEHOUSE reads it from the player's own ICEHOUSE roster launcher.
