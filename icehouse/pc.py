@@ -37,19 +37,35 @@ def ram():
     return s.total if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(s)) else 0
 
 
+def refresh():
+    """The main screen's refresh rate in Hz, or None."""
+    import ctypes
+    user, gdi = ctypes.windll.user32, ctypes.windll.gdi32
+    user.GetDC.restype, user.GetDC.argtypes = ctypes.c_void_p, [ctypes.c_void_p]
+    user.ReleaseDC.argtypes, gdi.GetDeviceCaps.argtypes = [ctypes.c_void_p, ctypes.c_void_p], [ctypes.c_void_p, ctypes.c_int]
+    dc = user.GetDC(None)
+    try:
+        hz = gdi.GetDeviceCaps(dc, 116)          # VREFRESH; 0 and 1 mean "the hardware's default"
+    finally:
+        user.ReleaseDC(None, dc)
+    return hz if hz > 1 else None
+
+
 def read():
     """{"gpu", "vram", "ram"} in whole GB; a part that Windows doesn't tell is None."""
-    out = {"gpu": None, "vram": None, "ram": None}
+    out = {"gpu": None, "gpu_name": None, "vram": None, "ram": None, "hz": None}
     if os.name != "nt":
         return out
     try:
         name, size = cards()[0]
+        out["gpu_name"] = name
         out["gpu"] = name.replace("NVIDIA ", "")
         out["vram"] = round(size / GB) or None
     except (OSError, IndexError):
         pass
     try:
         out["ram"] = round(ram() / GB) or None
+        out["hz"] = refresh()
     except (OSError, AttributeError):
         pass
     return out

@@ -1,12 +1,12 @@
 # Build nhl24pc (GPL 2.0, by HajDEO) from its public source and zip it the way the launcher expects it, without
 # HajDEO's own launcher.exe. Needs Visual Studio 2022 Build Tools with the C++ Clang tools, CMake and Ninja.
-#   powershell -ExecutionPolicy Bypass -File packaging\build_engine.ps1 [-Version 0.9.5]
-param([string]$Version = '0.9.5', [int]$Jobs = 12)
+#   powershell -ExecutionPolicy Bypass -File packaging\build_engine.ps1 [-Version 0.9.5] [-Revision .1 -Src src-dlss -Out out-dlss]
+param([string]$Version = '0.9.5', [string]$Revision = '', [int]$Jobs = 12, [string]$Src = 'src', [string]$Out = 'out-clean')
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $work = Join-Path $root 'engine-build'
-$src = Join-Path $work 'src'
-$build = Join-Path $work 'out-clean'
+$src = Join-Path $work $Src
+$build = Join-Path $work $Out
 New-Item -ItemType Directory -Force (Join-Path $work 'tmp') | Out-Null
 $env:TEMP = $env:TMP = Join-Path $work 'tmp'
 if (-not (Test-Path $src)) {
@@ -16,7 +16,7 @@ if (-not (Test-Path $src)) {
 git -C $src config core.longpaths true
 git -C $src submodule update --init --recursive --depth 1 --jobs 8
 if ($LASTEXITCODE -ne 0) { throw "could not get the source's libraries" }
-$tag = git -C $src describe --tags --exact-match
+$tag = git -C $src describe --tags --abbrev=0
 if ($tag -ne "v$Version") { throw "engine-build\src is $tag, not v$Version" }
 
 $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
@@ -33,7 +33,7 @@ if ($LASTEXITCODE -ne 0) { throw 'cmake failed' }
 cmake --build $build --config Release --parallel $Jobs
 if ($LASTEXITCODE -ne 0) { throw 'the build failed' }
 
-$name = "NHL24-PC-v$Version-icehouse"
+$name = "NHL24-PC-v$Version$Revision-icehouse"          # -Revision .1: the first build with changes of ours
 $exe = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes((Join-Path $build 'nhl24.exe')))
 if ($exe.IndexOf($root, [StringComparison]::OrdinalIgnoreCase) -ge 0 -or $exe.IndexOf($root.Replace('\', '/'), [StringComparison]::OrdinalIgnoreCase) -ge 0) { throw "nhl24.exe still has this PC's folders in it" }
 $out = Join-Path $work "pack\$(Get-Date -Format 'yyyyMMdd-HHmmss')\$name"        # always a new folder: nothing from a test run gets in

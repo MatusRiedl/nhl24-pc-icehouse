@@ -54,13 +54,28 @@ def test_the_packed_engine_needs_no_download(launcher, root, engine_zip, tmp_pat
     assert launcher.state()["main_version"] == "0.9.5"
 
 
+def test_a_newer_engine_in_the_exe_is_offered(ready, root, engine_zip, tmp_path, monkeypatch):
+    assert not ready.state()["engine_update"]
+    inside = tmp_path / "exe"
+    inside.mkdir()
+    shutil.copy(engine_zip, inside / "NHL24-PC-v0.9.5.1-icehouse.zip")
+    monkeypatch.setattr(sys, "_MEIPASS", str(inside), raising=False)
+    s = ready.state()
+    assert s["engine_update"] and s["newest"] == "0.9.5.1"
+    monkeypatch.setenv("ICEHOUSE_RELEASES", "http://127.0.0.1:9/no")                     # needs no download
+    assert ready.get_engine() == {}
+    wait(lambda: not ready.state()["job"])
+    s = ready.state()
+    assert s["main_version"] == "0.9.5.1" and not s["engine_update"] and s["problem"] is None
+
+
 def test_links_open_only_our_pages(launcher, monkeypatch):
     opened = []
     monkeypatch.setattr(api.webbrowser, "open", opened.append)
     page = open(os.path.join(os.path.dirname(api.__file__), "web", "index.html"), encoding="utf-8").read()
     assert sorted(re.findall(r'data-link="(\w+)"', page)) == sorted(api.LINKS)
     assert all(launcher.open_link(n) == {} for n in api.LINKS) and opened == list(api.LINKS.values())
-    assert "error" in launcher.open_link("https://example.com") and len(opened) == 5
+    assert "error" in launcher.open_link("https://example.com") and len(opened) == 6
 
 
 def test_the_launcher_updates_itself(launcher, server, tmp_path, monkeypatch):

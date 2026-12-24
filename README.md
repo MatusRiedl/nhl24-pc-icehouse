@@ -17,7 +17,7 @@ Discord: [Puck Peak](https://gg.puckpeak.com) · [Ice House](https://discord.gg/
 ## 🚀 Get started
 
 1. Download `NHL-24-Icehouse-v….zip` from [Releases](https://github.com/MatusRiedl/nhl24-pc-icehouse/releases/latest), unpack it and put `NHL 24 Icehouse.exe` in a folder of its own on a drive with about 45 GB free.
-2. Start it and press **Choose PKG folder**. Point to the folder with your base game and 1.60 update.
+2. Start it and press **Choose PKG folder**. Point to the folder with your base game and 1.60 update, as PKGs or in a zip, 7z or rar.
 3. Wait. ICEHOUSE puts the game engine in place and installs both PKGs.
 4. Press **Play NHL 24**.
 
@@ -31,12 +31,14 @@ More in [QUICKSTART](QUICKSTART.md).
 | ![Ratings](docs/images/ratings.png) | ![Controls](docs/images/controls.png) |
 
 **Set-up**
-- 📦 One choice: your PKG folder. File names don't matter, and your PKGs are only read
+- 📦 One choice: your PKG folder. File names don't matter, zip, 7z and rar are unpacked for you, and your files are only read
 - 🔁 If the update is missing, ICEHOUSE says so and goes on when you add it
 - 🔒 Every download is checked before it is used
 
 **Rosters, by ICEHOUSE**
 - 🏒 Trades, numbers, ratings, X-Factors and every line, saved into the game and read back to check
+- 🔁 Trades of several players at once, and whole rosters edited in Excel
+- ✅ A check for mistakes before every save, and your own edits stay after a roster update
 - 📈 Player ratings from this week's real NHL games, worked out every Monday if you like
 - 🔄 Rosters and lines compared with NHL.com and the AHL
 - ↩️ **Put back the game's roster** undoes all of it
@@ -45,6 +47,7 @@ More in [QUICKSTART](QUICKSTART.md).
 - 🎮 Your choice of engine: nhl24pc, ICEHOUSE's build, or a shadPS4 emulator you have
 - 💾 Your saves are backed up before every Play. The newest 10 stay. Put any of them back, or copy them to another engine
 - 🖥️ Display mode, window size, FSR, sharpening, VSync, a frame rate limit up to 144 and more on one page
+- ⚡ DLSS on NVIDIA RTX cards, and up to 4x frame generation (2x on RTX 40)
 - ⌨️ Every key, and the dead zone of both sticks
 
 ## ⚠️ Known issues
@@ -52,6 +55,7 @@ More in [QUICKSTART](QUICKSTART.md).
 - **Microsoft Defender blocks HajDEO's own download of nhl24pc v0.9.5.** ICEHOUSE comes with our build of the same source, without the `launcher.exe` that most antivirus programs flag. If your antivirus blocks a file, ICEHOUSE stops and tells you; it never works around antivirus.
 - **The roster tools need one file from your own ICEHOUSE roster launcher** (`oo2core_9_win64.dll`). It is a commercial library that we may not give out.
 - **A custom roster made in the game hides roster edits.** ICEHOUSE tells you and can set it aside, after a backup.
+- **DLSS and frame generation need our build of the engine**, which comes with ICEHOUSE. NVIDIA's files (36 MB) are downloaded when you first switch one on. Frame generation also needs hardware-accelerated GPU scheduling in Windows and turns VSync off.
 - This is a first version, tried on one PC.
 - ICEHOUSE's build and shadPS4 can be added, but NHL 24 has not been tried with them from this launcher.
 - The European version (CUSA37934) is untested.

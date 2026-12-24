@@ -43,6 +43,10 @@ def work(m):
         push(called={"names": called}, updates={"roster": {"can_apply": True, "counts": [{"value": 2}, {"value": 3}]}})
         if name == "ratings_build":
             push(ratings={"can_apply": True, "week": {"date": str(datetime.date.today()), "changed": "1,234"}})
+    if name == "sheet_out":
+        return send({"id": m["id"], "result": {"players": 1, "sheets": [{"name": "Players", "rows": [["ID", "Name"], [7, "é"]]}]}})
+    if name == "sheet_in":
+        return send({"id": m["id"], "result": {"players": 1, "got": args[0]}})
     if name == "answer":
         answers["q"].set()
     send({"id": m["id"], "result": [name, args]})

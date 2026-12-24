@@ -111,3 +111,19 @@
 
 .tab-roster .ro-xf-zone { color: #ff6b6b; font-weight: 600; }
 .tab-roster .ro-xf-star { color: #6ab8ff; font-weight: 600; }
+
+/* trades, the check and Excel (js/parts/extras.js) */
+.xt-tools { display: flex; gap: 6px; margin-left: auto; flex: none; }
+.xt-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.xt-side { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.xt-list { height: 38vh; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+.xt-man { display: flex; align-items: center; gap: 6px; background: var(--tile); padding: 0 6px; }
+.xt-man.on { background: var(--tile-hi); box-shadow: inset 3px 0 0 var(--accent); }
+.xt-man .check { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 5px 2px; cursor: pointer; }
+.xt-pos { width: 24px; flex: none; color: var(--text-3); font-size: 12px; } .xt-num { width: 20px; flex: none; text-align: right; color: var(--text-2); }
+.xt-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.xt-new { width: 42px; flex: none; text-align: center; height: 26px; }
+.xt-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 4px 0; }
+.xt-said { min-height: 22px; margin-top: 10px; color: var(--accent); overflow-wrap: anywhere; } .xt-said.bad { color: #ff6f91; }
+.xt-stop { color: #ff6f91; }
+.edits-list .item .main { overflow-wrap: anywhere; }

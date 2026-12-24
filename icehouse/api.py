@@ -3,13 +3,16 @@
 Answers to a click are {} when it worked, {"error": text} or {"ask": text} (call again with yes=True)."""
 import contextlib
 import functools
+import io
 import os
 import threading
 import time
 import urllib.error
 import webbrowser
+import zipfile
+import zlib
 
-from . import __version__, archive, config, controls, download, engines, home, install, launch, pc, report, roster, saves, update
+from . import __version__, archive, config, controls, download, engines, home, install, launch, nvidia, pc, report, roster, saves, update, xlsx
 
 RUNNING = "NHL 24 is running. Close it first."
 BUSY = "Something is still being installed."
@@ -158,6 +161,11 @@ class Api:
         if self._tools.busy():
             raise ValueError(WRITING)
 
+    def _offer(self):
+        """The version of the newest nhl24pc we know of: on GitHub, or packed in our own exe."""
+        ours = download.packed_engine()
+        return max([v for v in (self._newest and self._newest["version"], ours and ours[1]) if v], key=update.number, default=None)
+
     # ---- the page's picture of everything
     def state(self):
         self._asked = True
@@ -170,16 +178,16 @@ class Api:
         mine = self._game.mine()
         backups = saves.listing(self._root, engine)
         main = engines.listing(self._root)[0]
-        newest = self._newest
+        newest = self._offer()
         return {
             "version": __version__, "game": have, "game_dir": game, "pkgs": prefs.get("pkgs"),
             "waiting": bool(have and not have["ready"] and prefs.get("pkgs") and not self._job),
             "engine": {**engine, "settings": config.read_engine(settings) if settings else None,
-                       "user": user, "shared": engine["installed"] and not engines.beside(engine)},
+                       "nvidia": nvidia.about(engine, self._pc.get("gpu_name")), "user": user, "shared": engine["installed"] and not engines.beside(engine)},
             "keys": controls.read(engines.keys_file(engine)) if settings and engine["installed"] else None,
             "engines": engines.listing(self._root), "main_installed": main["installed"], "main_version": main["version"],
-            "newest": newest and newest["version"],
-            "engine_update": bool(newest and main["installed"] and main["version"] != newest["version"]),
+            "newest": newest,
+            "engine_update": bool(newest and main["installed"] and update.number(newest) > update.number(main["version"])),
             "own_update": self._own_update(), "copy_from": self._copy_from(engine),
             "custom_roster": bool(engine["installed"] and saves.custom_rosters(user)),
             "job": self._job, "problem": self._problem,
@@ -266,8 +274,8 @@ class Api:
     def _get_engine(self):
         """Download the newest nhl24pc, check it and put it in place."""
         self._say("Getting the game engine, nhl24pc", 0, 0)
-        ours = download.packed_engine()
-        if ours and not os.path.isfile(engines.main_exe(self._root)):        # the first one needs no download
+        ours, have = download.packed_engine(), engines.listing(self._root)[0]
+        if ours and (not have["installed"] or update.number(ours[1]) > update.number(have["version"])):     # no download needed
             self._say(f"Installing nhl24pc v{ours[1]}", 0, 0)
             return engines.install(self._root, *ours)
         info = self._newest = download.latest()
@@ -560,6 +568,48 @@ class Api:
                     held.enter_context(self._tools.hold())
             return {"result": self._tools.call(name, args)}
 
+    @_answer
+    def sheet_save(self, scope):
+        """The rosters as an Excel file, where the player wants it."""
+        if scope not in ("team", "nhl", "all"):
+            raise ValueError("Unknown choice.")
+        import webview
+        path = self._window.create_file_dialog(webview.FileDialog.SAVE, save_filename="NHL 24 roster.xlsx", file_types=("Excel (*.xlsx)",))
+        path = path if isinstance(path, str) else path and path[0]
+        if not path:
+            return
+        path = os.path.abspath(path if path.lower().endswith(".xlsx") else path + ".xlsx")
+        book = self._tools.call("sheet_out", [scope])
+        data = xlsx.write(io.BytesIO(), [(s["name"], s["rows"]) for s in book["sheets"]])
+        try:
+            with open(path + ".new", "wb") as f:
+                f.write(data)
+            os.replace(path + ".new", path)
+        except PermissionError:
+            with contextlib.suppress(OSError):
+                os.remove(path + ".new")
+            raise ValueError("Windows did not allow it. Close the file in Excel, or save under another name.") from None
+        return {"path": path, "players": book["players"]}
+
+    @_answer
+    def sheet_open(self):
+        """A changed Excel file: what differs becomes roster edits. Nothing is in the game until Save."""
+        import webview
+        found = self._window.create_file_dialog(webview.FileDialog.OPEN, file_types=("Excel (*.xlsx)",))
+        if not found:
+            return
+        try:
+            with open(found[0], "rb") as f:
+                book = xlsx.read(f.read(xlsx.MAX_FILE + 1))
+        except PermissionError:
+            raise ValueError("Windows did not allow it. Close the file in Excel first.") from None
+        except xlsx.XlsxError as e:
+            raise ValueError(f"The file can't be used: {e}.") from None
+        except (xlsx.ET.ParseError, zipfile.BadZipFile, NotImplementedError, EOFError, zlib.error):
+            raise ValueError("The file can't be used: it is damaged or has a password.") from None
+        done = self._tools.call("sheet_in", [book])
+        return done and {"done": done, "file": os.path.basename(found[0])}
+
     # ---- settings and saves
     @_answer
     def set_pref(self, name, value):
@@ -596,6 +646,18 @@ class Api:
         path = engines.config_file(engine)
         if not path or name in engine["lacks"]:
             raise ValueError("Change this in the engine itself.")
+        if name in ("upscale", "frames") and value in ("dlss", 1, 2, 3):
+            can = nvidia.about(engine, self._pc.get("gpu_name"))
+            if not can or not (can["dlss"] if name == "upscale" else 0 < value <= can["frames"]):
+                raise ValueError("Your graphics card or this engine can't do that.")
+            if not can["here"]:
+                return self._start_job("engine", "Getting NVIDIA's files", lambda: self._get_nvidia(engine, path, name, value))
+        config.write_engine(path, name, value)
+
+    def _get_nvidia(self, engine, path, name, value):
+        text = "Downloading NVIDIA's files"
+        self._say(text, 0, 0)
+        nvidia.get(self._root, os.path.dirname(engine["exe"]), lambda done, total: self._say(text, done, total), self._cancel)
         config.write_engine(path, name, value)
 
     def _keys_file(self):

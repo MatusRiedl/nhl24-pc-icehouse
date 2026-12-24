@@ -2,7 +2,7 @@
 import { html, cls } from '../lib.js';
 import { useSlice } from '../store.js';
 import { call } from '../bridge.js';
-import { Card, Button, Empty, Tag } from '../ui.js';
+import { Card, Button, Empty, Tag, Toggle } from '../ui.js';
 import { Settings, State } from './common.js';
 import { Code } from '../rail.js';
 
@@ -33,9 +33,14 @@ function RosterUpdate({ r }) {
 }
 
 export default function Updates() {
-  const s = useSlice('updates');
+  const s = useSlice('updates'), mine = useSlice('mine'), save = useSlice('save');
   if (!s) return null;
   return html`<div class="lc-stack up-only"><${RosterUpdate} r=${s.roster}/>
-    <${Card} title="Your edits stay" className="up-keep"><div class="card-body small-note">${s.keep_note}</div><//>
+    <${Card} title="Your edits stay" className="up-keep"><div class="card-body small-note">
+      ${mine && html`<${Toggle} on=${mine.on} onChange=${(on) => call('mine_keep', on)}>Put my own edits back after an update<//>`}
+      <p>${mine && mine.items.length ? `${mine.items.length} of your edits are kept. When an update or new ratings overwrite one, it goes back in the same go.` : 'Trades, numbers, ratings and lines you save yourself are kept, and go back by themselves when an update overwrites them.'}
+        ${' '}Put back the game's roster (Roster or Lines) takes everything off again.</p>
+      ${mine && mine.missing > 0 && html`<${Button} small disabled=${save && (save.busy || save.edits_count > 0)} onClick=${() => call('mine_put_back')}>Put ${mine.missing} missing ${mine.missing === 1 ? 'edit' : 'edits'} back now<//>`}
+    </div><//>
   </div>`;
 }

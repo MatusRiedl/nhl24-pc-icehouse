@@ -18,8 +18,11 @@ In the exe
   PyInstaller (bootloader)   GPL 2.0 with an exception for the programs it packs
 In the exe as a separate program (newer versions come from our Releases page or HajDEO's), not in this repository
   nhl24pc by HajDEO          GPL 2.0, built on shadPS4. Source: https://github.com/HajDEO/nhl24pc
-                             Our build is the unchanged v0.9.5 source without its launcher.exe. That source, with its
-                             libraries, is on the same release. ICEHOUSE starts it as a separate program.
+                             Our build is v0.9.5 with DLSS and frame generation added, without its launcher.exe. That
+                             source, with its libraries and a list of our changes (CHANGES-ICEHOUSE.md), is on the same
+                             release. ICEHOUSE starts it as a separate program.
                              FFmpeg in it is shadPS4's ready-made build: https://github.com/shadps4-emu/ext-ffmpeg-core
+Downloaded from our Releases page when the player switches DLSS or frame generation on, not in this repository
+  NVIDIA DLSS and Streamline  (c) NVIDIA Corporation, under their own licences, which are in the same zip.
 Never included
   Oodle (oo2core_9_win64.dll)  Commercial. ICEHOUSE reads it from the player's own ICEHOUSE roster launcher.

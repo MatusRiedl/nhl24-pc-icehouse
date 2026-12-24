@@ -34,11 +34,13 @@ static class Program
         "roster_move", "roster_move_cancel", "edits_open", "edit_remove", "drop_edits", "save", "undo_saves",
         "lines_section", "lines_slot", "set_slot", "set_captain", "auto_group", "lines_real", "lines_apply", "lines_undo",
         "ratings_build", "ratings_apply", "ratings_undo", "ratings_xf", "ratings_xcap", "ratings_pick", "ratings_search", "update_check", "update_apply", "set",
+        "trade", "trade_teams", "trade_list", "check", "mine_forget", "mine_keep", "mine_put_back", "sheet_out", "sheet_in",
     };
     static readonly HashSet<string> Settings = new() { "rt_max_ovr", "rt_max_attr", "rt_calibrate", "up_real", "up_lines" };
     static readonly ConcurrentDictionary<string, bool> Touched = new();
     static TextWriter _out;
     static Host _host;
+    static Extras _extras;
     static long _seq;
     static int _logged, _calls;
     static object _status, _question;
@@ -103,6 +105,7 @@ static class Program
         window.Invoke(new object[] { (Func<WebWindow, Host>)(w => _host = (Host)make.Invoke(new object[] { w, s })) });
         F("_dirty").SetValue(_host, new HashSet<string>(new Listener()));
         foreach (var name in new[] { "_status", "_question", "_log", "_writing", "_loading", "_db" }) F(name);
+        _extras = new Extras(_host, data, name => Touched[name] = true);
         M("EnsureRoster"); M("Slices", typeof(IEnumerable<string>)); M("GameRunning");
 
         Send(new { ready = true });
@@ -132,6 +135,36 @@ static class Program
     static object[] SayArgs(string text) =>
         M("Say").GetParameters().Select((p, i) => i == 0 ? text : i == 1 ? "bad" : p.HasDefaultValue ? p.DefaultValue : null).ToArray();
 
+    /// <summary>Our own calls, and ICEHOUSE's with ours around them.</summary>
+    static async Task<object> Do(string name, JsonElement[] a)
+    {
+        switch (name)
+        {
+            case "save": await _extras.Save(a); return null;
+            case "update_apply" or "ratings_apply": await _extras.Around(() => Theirs(name, a)); return null;
+            case "undo_saves" or "ratings_undo": var before = Get("_status"); Originals.Undoing = true; try { await Theirs(name, a); } finally { Originals.Undoing = false; } if (!ReferenceEquals(before, Get("_status"))) _extras.Forget(); return null;
+            case "trade": return _extras.Trade(a[0].EnumerateArray().Select(s => new Extras.Step(s[0].GetInt32(), s[1].GetInt32(), s[2].ValueKind == JsonValueKind.Number ? s[2].GetInt32() : -1)).ToList());
+            case "trade_teams": return _extras.TradeTeams();
+            case "trade_list": return _extras.TradeList(a[0].GetInt32());
+            case "check": return _extras.CheckNow();
+            case "mine_forget": _extras.ForgetOne(a[0].GetString()); return null;
+            case "mine_keep": _extras.Keep(a[0].GetBoolean()); return null;
+            case "mine_put_back": await _extras.Restore(); return null;
+            case "sheet_out": return _extras.SheetOut(a[0].GetString());
+            case "sheet_in": return await _extras.SheetIn(a[0]);
+            default: return await Theirs(name, a);
+        }
+    }
+
+    static async Task<object> Theirs(string name, JsonElement[] args)
+    {
+        object result = await _host.Call(name, args);
+        if (result is not Task inner) return result;        // some calls hand back the task itself
+        await inner;
+        result = inner.GetType().GetProperty("Result")?.GetValue(inner);
+        return result?.GetType().Name == "VoidTaskResult" ? null : result;
+    }
+
     static async Task Answer(string line)
     {
         int id = 0;
@@ -147,19 +180,12 @@ static class Program
             if (name == "ready") { foreach (var p in Parts) Touched[p] = true; Push(); Send(new { id, result = true }); return; }
             if (!Allowed.Contains(name)) throw new InvalidOperationException("no call " + name);
             if (name == "set" && !Settings.Contains(args[0].GetString())) throw new InvalidOperationException("no setting " + args[0]);
-            object result = await _host.Call(name, args);
-            if (result is Task inner)       // some calls hand back the task itself
-            {
-                await inner;
-                result = inner.GetType().GetProperty("Result")?.GetValue(inner);
-                if (result?.GetType().Name == "VoidTaskResult") result = null;
-            }
-            Send(new { id, result });
+            Send(new { id, result = await Do(name, args) });
         }
         catch (Exception e)
         {
             Console.Error.WriteLine(e);
-            if (name is "save" or "undo_saves" or "ratings_apply" or "ratings_undo" or "update_apply")
+            if (name is "save" or "undo_saves" or "ratings_apply" or "ratings_undo" or "update_apply" or "mine_put_back")
                 M("Say").Invoke(_host, SayArgs("That did not finish: " + e.Message + " Press Put back the game's roster before you play."));
             Send(new { id, error = e.Message });
         }
@@ -185,8 +211,10 @@ static class Program
         if (log.Count < _logged) _logged = Math.Max(0, log.Count - 1);
         var lines = log.Cast<string>().Skip(_logged).ToArray();
         _logged = log.Count;
-        if (names.Length == 0 && lines.Length == 0) return;
-        var slices = M("Slices", typeof(IEnumerable<string>)).Invoke(_host, new object[] { names });
+        bool mine = Touched.TryRemove("mine", out _) || names.Contains("save");
+        if (names.Length == 0 && lines.Length == 0 && !mine) return;
+        var slices = (Dictionary<string, object>)M("Slices", typeof(IEnumerable<string>)).Invoke(_host, new object[] { names });
+        if (mine && !writing) slices["mine"] = _extras.Slice();
         Send(new { seq = ++_seq, slices, writing, log = new { lines, clear = false } });
     }
 }

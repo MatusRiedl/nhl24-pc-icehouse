@@ -3,7 +3,7 @@
 import { receive } from './store.js';
 
 const home = window.parent;
-const api = () => home.pywebview && home.pywebview.api;
+export const api = () => home.pywebview && home.pywebview.api;
 let since = 0, timer = 0, asking = false, again = false;
 
 export async function news() {

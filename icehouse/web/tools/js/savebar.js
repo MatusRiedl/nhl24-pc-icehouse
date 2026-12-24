@@ -4,6 +4,7 @@ import { html } from './lib.js';
 import { call } from './bridge.js';
 import { useSlice } from './store.js';
 import { Button, Modal, Keycap, Empty } from './ui.js';
+import { MineList } from './parts/extras.js';
 import { HistoryButton, HistoryWindow } from './parts/history.js';
 
 // what the Roster card has typed and not applied yet: sent along with Save, so Ctrl+S never loses a half-typed edit
@@ -34,7 +35,7 @@ export function SaveBar({ s }) {
 
 // the list behind "My edits (n)": what the next Save writes
 export function EditsWindow() {
-  const s = useSlice('save');
+  const s = useSlice('save'), mine = useSlice('mine');
   if (!s || !s.edits_open) return null;
   const close = () => call('edits_open', false);
   return html`<${Modal} title=${`My edits (${s.edits_count})`} wide onClose=${close}
@@ -46,5 +47,6 @@ export function EditsWindow() {
           <span class="chip">${e.tab}</span>${e.code && html`<span class="chip accent">${e.code}</span>`}
           <span class="main">${e.label}</span>
           <${Button} small kind="ghost" onClick=${() => call('edit_remove', e.id)}>Remove<//></div>`)}</div>`}
+    <${MineList} m=${mine}/>
   <//>`;
 }

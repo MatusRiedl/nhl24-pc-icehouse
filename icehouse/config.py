@@ -19,6 +19,7 @@ SWITCHES = {                        # name -> (section, key, value when the file
     "pro": ("General", "neo_mode", False), "shaders": ("Vulkan", "pipeline_cache_enabled", True),
     "one_player": ("Input", "merge_controllers", False), "motion": ("Input", "motion_controls_enabled", True),
     "fps": ("General", "show_fps_counter", False)}
+UPSCALERS = {"off": "off", "fsr": "fsr1", "dlss": "dlss"}       # an engine without DLSS only knows fsr_enabled
 CAPS = (60, 90, 120, 144)            # the game's own is 60
 
 
@@ -109,6 +110,10 @@ def read_engine(path):
     att = gpu.get("rcas_attenuation", 250)
     out["sharpen"] = 0 if not gpu.get("rcas_enabled", True) or not isinstance(att, (int, float)) \
         else max(1, min(100, round(100 - att / 10)))
+    named = next((n for n, v in UPSCALERS.items() if v == gpu.get("upscaler")), None)
+    out["upscale"] = named or ("fsr" if out["fsr"] else "off")
+    extra = gpu.get("frame_gen_frames", 1)
+    out["frames"] = max(1, min(3, extra)) if gpu.get("frame_gen") == "dlss" and isinstance(extra, int) else 0
     out["cap"] = gpu.get("vblank_frequency", 60)
     number = _section(data, "General").get("console_language", 1)
     out["language"] = next((n for n, v in LANGUAGES.items() if v == number), "en")
@@ -127,6 +132,10 @@ def engine_changes(name, value):
                 ("GPU", "full_screen_mode", "Fullscreen" if value == "fullscreen" else "Windowed")]
     if name == "size" and value in SIZES:
         return [("GPU", "window_width", SIZES[value][0]), ("GPU", "window_height", SIZES[value][1])]
+    if name == "upscale" and value in UPSCALERS:
+        return [("GPU", "upscaler", UPSCALERS[value]), ("GPU", "fsr_enabled", value == "fsr")]
+    if name == "frames" and value in (0, 1, 2, 3) and not isinstance(value, bool):
+        return [("GPU", "frame_gen", "dlss" if value else "off")] + ([("GPU", "frame_gen_frames", value)] if value else [])
     if name == "cap" and value in CAPS and not isinstance(value, bool):
         return [("GPU", "vblank_frequency", value)]
     if name == "sharpen" and isinstance(value, int) and not isinstance(value, bool) and 0 <= value <= 100:

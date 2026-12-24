@@ -11,6 +11,7 @@ import { PortraitTools } from '../parts/portrait.js';
 import { AddPlayerButton, AddPlayerWindow } from '../parts/newplayer.js';
 import { Gear } from '../parts/gear.js';
 import { StatCard } from '../parts/statcard.js';
+import { RosterTools } from '../parts/extras.js';
 
 export const tip = 'Pick a player, change his card, then Apply. Ctrl+F finds a player. Save to game writes all five roster files.';   // Alt+Up / Down: the rail's title
 
@@ -74,6 +75,7 @@ function Players({ s, onPick }) {
       <${TextField} className="ro-search" value=${s.query} placeholder="Find a player" delay=${220} disabled=${s.busy}
         onChange=${(t) => call('roster_search', t)}/>
       ${s.searching && html`<${Button} small onClick=${() => call('roster_search', '')}>Show the team<//>`}
+      <${RosterTools} s=${s}/>
       <${AddPlayerButton} s=${s}/>
       ${s.note && html`<span class="ro-teamnote" title=${s.note}>${s.note}</span>`}
     </div>
