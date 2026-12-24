@@ -43,6 +43,8 @@ The approved plan and the research are in `docs/` on the owner's PC (not in git:
 | 6b | What ICEHOUSE's launcher had and ours not | Done: roster check on start, weekly ratings, run list, log window, priority, several game copies. Left: their four picture switches (need their build), Discord status and overlay |
 | 6c | The owner's list: archives, DLSS and frame generation, Excel, kept edits, trades of several players, roster check, Ko-fi | Done. A real split 7z of the 1.60 update installed; zip and rar (whole and in parts) only with small test files, in the tests. A base game in an archive not tried. DLSS and 2x played in a match from the launcher at 60; DLSS at 120 and 4x tried apart. A 9-player trade and an Excel edit seen in the game, two whole teams swapped in the files. NVIDIA's download from the release can only be tried once it is public |
 | 6d | Online play, live rink and replays | Assessed only: `docs/notes/online-assessment.md` |
+| 6e | Better weekly ratings | Done: tested as of 30 April and today, with an old saved week, and with a made-up October. Applied and undone on a copy of the game. Not yet looked at in the running game. ICEHOUSE should hear about it |
+| 6f | Motion | Mockup made, waits for the owner's yes |
 | 7 | Release | Draft `v0.1.0` on GitHub with its text. Waits for its four files and the owner's Publish |
 
 **Engine and antivirus.** Microsoft Defender quarantines HajDEO's `NHL24-PC-v0.9.5.zip` as `Trojan:Win32/Suschil!rfn`. Most
