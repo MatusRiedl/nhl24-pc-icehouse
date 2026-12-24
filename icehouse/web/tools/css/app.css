@@ -495,10 +495,9 @@ select.field option { background: var(--panel); color: var(--text-soft); }
   text-align: center; }
 .why p { margin: 0; color: var(--text-2); font-size: 15px; line-height: 1.45; }
 .why-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-.spin, .spin::after { flex: none; width: 18px; height: 18px; }
-.spin { position: relative; border: 2px solid var(--line-hi); transform: skewX(var(--slant)); }
-.spin::after { content: ''; position: absolute; inset: -2px; border: 2px solid transparent; border-top-color: var(--accent);
-  animation: spin-turn .9s linear infinite; }
+.spin { --ring: 3px; flex: none; width: 28px; height: 28px; border-radius: 50%; background: conic-gradient(rgba(31, 227, 223, 0) 12%, var(--accent));
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - var(--ring) - .5px), #000 calc(100% - var(--ring)));
+  mask: radial-gradient(farthest-side, transparent calc(100% - var(--ring) - .5px), #000 calc(100% - var(--ring))); animation: spin-turn .85s linear infinite; }
 @keyframes spin-turn { to { transform: rotate(360deg); } }
 
 /* --- the Help bar: progress, status, keys (NHL 19's button bar) ----------------------------------------------------- */

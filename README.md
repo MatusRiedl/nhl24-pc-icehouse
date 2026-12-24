@@ -48,6 +48,7 @@ More in [QUICKSTART](QUICKSTART.md).
 - 💾 Your saves are backed up before every Play. The newest 10 stay. Put any of them back, or copy them to another engine
 - 🖥️ Display mode, window size, FSR, sharpening, VSync, a frame rate limit up to 144 and more on one page
 - ⚡ DLSS on NVIDIA RTX cards, and up to 4x frame generation (2x on RTX 40)
+- 🧪 DLSS 5 on NVIDIA RTX cards, experimental, with our file or your own
 - ⌨️ Every key, and the dead zone of both sticks
 
 ## ⚠️ Known issues
@@ -56,7 +57,9 @@ More in [QUICKSTART](QUICKSTART.md).
 - **The roster tools need one file from your own ICEHOUSE roster launcher** (`oo2core_9_win64.dll`). It is a commercial library that we may not give out.
 - **NHL 24 doesn't have every player of today.** A roster update leaves out those it lacks, and can leave two players with the same number or an AHL team short of a goalie. **Check** on Roster lists what is left.
 - **A custom roster made in the game hides roster edits.** ICEHOUSE tells you and can set it aside, after a backup.
+- **DLSS 5 redraws the finished picture**, menus and score too, and is heavy on the graphics card. Its file (263 MB) is downloaded when you first switch it on. It was tried on an RTX 5080 only.
 - **DLSS and frame generation need our build of the engine**, which comes with ICEHOUSE. NVIDIA's files (36 MB) are downloaded when you first switch one on. Frame generation also needs hardware-accelerated GPU scheduling in Windows and turns VSync off.
+- **Multiplayer is under construction.** The tab is there, online play is not.
 - This is a first version, tried on one PC.
 - ICEHOUSE's build and shadPS4 can be added, but NHL 24 has not been tried with them from this launcher.
 - The European version (CUSA37934) is untested.

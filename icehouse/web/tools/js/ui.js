@@ -305,12 +305,26 @@ function useSort(sort, onSort, columns) {
   return [now, pick];
 }
 
+// a pick shows at once; the helper's answer follows, sometimes after its call has ended. A refused pick goes back soon after.
+export function usePick(value, send) {
+  const [want, setWant] = useState(null);
+  useEffect(() => { setWant((w) => (w === value ? null : w)); }, [value]);
+  const late = useRef(0);
+  const pick = (id, ...more) => {
+    clearTimeout(late.current);
+    setWant(id);
+    Promise.resolve(send(id, ...more)).catch(() => {}).then(() => { late.current = setTimeout(() => setWant((w) => (w === id ? null : w)), 1500); });
+  };
+  return [want === null ? value : want, pick];
+}
+
 // a sortable table; sel: the picked row's key; onPick(row); Up / Down move the pick while the table has focus.
 // Without onSort the table sorts by itself (sort is then the first order).
-export function Table({ columns, rows, rowKey = 'id', sel, onPick, sort, onSort, dim, className, empty = 'Nothing here.' }) {
+export function Table({ columns, rows, rowKey = 'id', sel: picked, onPick, sort, onSort, dim, className, empty = 'Nothing here.' }) {
   const [now, pick] = useSort(sort, onSort, columns);
   const shown = useMemo(() => sortRows(rows, columns, now), [rows, columns, now]);
   const body = useRef(null);
+  const [sel, choose] = usePick(picked, (id, r) => onPick(r));
   const grid = columns.map((c) => c.width || '1fr').join(' ');
   useEffect(() => {
     const el = body.current && body.current.querySelector('.tbl-row.sel');
@@ -321,7 +335,7 @@ export function Table({ columns, rows, rowKey = 'id', sel, onPick, sort, onSort,
     e.preventDefault();
     const at = shown.findIndex((r) => r[rowKey] === sel);
     const next = shown[Math.max(0, Math.min(shown.length - 1, at + (e.key === 'ArrowDown' ? 1 : -1)))];
-    if (next && onPick) onPick(next);
+    if (next && onPick) choose(next[rowKey], next);
   };
   const align = (c) => cls(c.align, c.num && 'n', c.bold && 'b');
   return html`<div class=${cls('tbl', className)} style=${{ '--cols': grid }}>
@@ -334,7 +348,7 @@ export function Table({ columns, rows, rowKey = 'id', sel, onPick, sort, onSort,
       ${shown.length === 0 && html`<${Empty} small>${empty}<//>`}
       ${shown.map((r) => html`<div key=${r[rowKey]} role="row"
           class=${cls('tbl-row', r[rowKey] === sel && 'sel', dim && dim(r) && 'dim')}
-          onClick=${() => onPick && onPick(r)}>
+          onClick=${() => onPick && choose(r[rowKey], r)}>
         ${columns.map((c) => html`<div key=${c.key} class=${cls('c', align(c))}>${c.cell ? c.cell(r) : r[c.key]}</div>`)}
       </div>`)}
     </div>

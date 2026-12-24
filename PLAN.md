@@ -15,11 +15,11 @@ The approved plan and the research are in `docs/` on the owner's PC (not in git:
 - ICEHOUSE's own tools and page run in a .NET 8 helper (`icehouse-engine.exe`), packed in the exe and unpacked on first use. It is tied to ICEHOUSE's launcher 2026-12-24 v5: `build_helper.ps1` stops for any other version.
 - Oodle (`oo2core_9_win64.dll`) is never packed. The player points to their own ICEHOUSE folder.
 - Our releases carry four files: `NHL-24-Icehouse-v<ver>.zip` (launcher updates), `NHL24-PC-v<ver>-icehouse.zip` (our build of nhl24pc, preferred over HajDEO's zip), its source, and `NHL24-NVIDIA-files-<n>.zip`.
-- DLSS and frame generation are in our build of the engine only (0.9.5.1). NVIDIA's files are never in git and are fetched when first switched on.
+- DLSS and frame generation are in our build of the engine only (0.9.5.2). NVIDIA's files are never in git and are fetched when first switched on.
 - ICEHOUSE's tools are corrected in memory by the helper (`helper/Fixes.cs`, `Originals.cs`, `Rollback.cs`); its files stay as they are. A save is all or nothing, undo ends exactly at the game's own files.
 - The player's own edits are kept in `roster-tools/my-edits.json` and go back after an update, except where the update moved the player elsewhere.
 - Our build of the engine is inside `NHL 24 Icehouse.exe` too, so the first set-up needs no download. Updates are still downloaded.
-- Top left: Puck Peak's app dock (NHL Legacy, NHL 19, NHL 27) from the shared kit. Under the tabs: both Discords.
+- Top left: Puck Peak's app dock (NHL Legacy, NHL 19, NHL 27) from the shared kit. Both Discords and Ko-fi are in About on the Updates tab, not in the header (owner, 2026-12-24).
 - The program is `NHL 24 Icehouse.exe` with the owner's badge as icon; the release zip is `NHL-24-Icehouse-v<ver>.zip`. The logo in the window stays ICEHOUSE.
 - Dropdown lists are drawn in the page (`web/picker.js`): WebView2's own list window stayed invisible on the owner's PC.
 - The US game has English and French only, so the page offers only those for it.
@@ -27,6 +27,10 @@ The approved plan and the research are in `docs/` on the owner's PC (not in git:
 - Render resolution is left out: the game keeps drawing 1920x1080 whatever it is set to. The frame rate limit is in: 120 fps in a match at the right clock speed.
 - Weekly ratings are ICEHOUSE's with three changes of ours (`helper/Ratings.cs`): an age step, falls down to -8 instead of -6 and not slowed for men who play, calmer goalies. Tests: `docs/notes/ratings.md`.
 - Motion (clicks, slides, slight background) comes as `mockup/motion/motion.css` and `motion.js`, on top of the approved look. Not in the launcher until the owner approves the mockup.
+- DLSS 5: off at first, any RTX card. Its model is never in our zip: from Puck Peak's server (checked by SHA-256) or the player's own file, kept in `dlss5/` beside the exe.
+- A new player starts with full screen and 1080p (`config.FIRST`); settings that exist are never changed.
+- The page is changed in place (`patch` in `app.js`), and a pick shows at once (`usePick` in `ui.js`): making the page again was the second blink.
+- The owner's own exe is `run/NHL 24 Icehouse.exe`, with one Desktop shortcut. Each new build replaces that same file.
 - Online play is made by another developer, who joins the repository once it is public.
 - A custom roster made in the game hides roster edits: the page says so and can set it aside after a backup.
 
@@ -44,6 +48,7 @@ The approved plan and the research are in `docs/` on the owner's PC (not in git:
 | 6c | The owner's list: archives, DLSS and frame generation, Excel, kept edits, trades of several players, roster check, Ko-fi | Done. A real split 7z of the 1.60 update installed; zip and rar (whole and in parts) only with small test files, in the tests. A base game in an archive not tried. DLSS and 2x played in a match from the launcher at 60; DLSS at 120 and 4x tried apart. A 9-player trade and an Excel edit seen in the game, two whole teams swapped in the files. NVIDIA's download from the release can only be tried once it is public |
 | 6d | Online play, live rink and replays | Assessed only: `docs/notes/online-assessment.md` |
 | 6e | Better weekly ratings | Done: tested as of 30 April and today, with an old saved week, and with a made-up October. Applied and undone on a copy of the game. Not yet looked at in the running game. ICEHOUSE should hear about it |
+| 6g | Owner's list of 24 December: one blink, round loading sign, full screen first, DLSS 5, About, Multiplayer tab | Done. DLSS 5 seen in a match alone, and together with DLSS and 2x frame generation (RTX 5080 only) |
 | 6f | Motion | Mockup made, waits for the owner's yes |
 | 7 | Release | Draft `v0.1.0` on GitHub with its text. Waits for its four files and the owner's Publish |
 

@@ -4,6 +4,7 @@
 // rail_team / rail_league / rail_step and every team tab follows it.
 import { html, cls, useEffect, useRef } from './lib.js';
 import { call } from './bridge.js';
+import { usePick } from './ui.js';
 
 function light(hex) {
   const n = parseInt(String(hex || '#000000').slice(1), 16);
@@ -23,18 +24,17 @@ export function Code({ team, small }) {
 //     dirty, number: {text, tone, tip} | null}]}
 export function Rail({ s }) {
   const list = useRef(null);
-  const picked = s && s.rows ? (s.rows.find((r) => r.sel) || {}).id : null;
+  const [picked, pick] = usePick(s && s.rows ? (s.rows.find((r) => r.sel) || {}).id : null, (id) => call('rail_team', id));
   useEffect(() => {
     const el = list.current && list.current.querySelector('.rteam.sel');
     if (el) el.scrollIntoView({ block: 'nearest' });
   }, [picked, s && s.league]);
   if (!s) return html`<aside class="card rail"></aside>`;
-  const pick = (id) => call('rail_team', id);
   const items = [];
   s.rows.forEach((r) => {
     if (r.extra && !items.some((x) => x.key === 'sep')) items.push(html`<div key="sep" class="rsep">${s.extra_label || 'All-Stars'}</div>`);
-    items.push(html`<div key=${r.id} role="option" aria-selected=${!!r.sel} tabindex="0"
-        class=${cls('rteam', r.sel && 'sel', r.extra && 'extra')} onClick=${() => pick(r.id)}
+    items.push(html`<div key=${r.id} role="option" aria-selected=${r.id === picked} tabindex="0"
+        class=${cls('rteam', r.id === picked && 'sel', r.extra && 'extra')} onClick=${() => pick(r.id)}
         onKeyDown=${(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(r.id); } }}>
       <${Code} team=${r}/>
       <span class="rname" title=${r.name}>${r.name}${r.farm && html`<span class="rfarm">${r.farm}</span>`}</span>

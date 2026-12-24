@@ -21,7 +21,7 @@
 .lc-state.good { color: var(--good); }
 .lc-state.bad { color: #ff4f7b; }
 .lc-state.caution { color: var(--caution); }
-.lc-state .spin { width: 14px; height: 14px; }
+.lc-state .spin { --ring: 2px; width: 15px; height: 15px; }
 
 /* runs and save backups */
 .lc-run, .lc-save { display: flex; align-items: center; gap: 12px; padding: 7px 10px; background: var(--tile); box-shadow: inset 3px 0 0 var(--steel); }

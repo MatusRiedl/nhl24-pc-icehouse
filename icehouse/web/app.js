@@ -1,7 +1,7 @@
 // The page draws what api.state() says and sends clicks to icehouse/api.py. It keeps no facts of its own.
 {
 const $ = (s) => document.querySelector(s);
-const TABS = [['play', 'Play'], ['roster', 'Roster'], ['lines', 'Lines'], ['ratings', 'Ratings'], ['gfx', 'Graphics'], ['ctl', 'Controls'], ['updates', 'Updates']];
+const TABS = [['play', 'Play'], ['roster', 'Roster'], ['lines', 'Lines'], ['ratings', 'Ratings'], ['gfx', 'Graphics'], ['ctl', 'Controls'], ['multi', 'Multiplayer'], ['updates', 'Updates']];
 let S = null, tab = 'play', menu = 0, shown = '', note = null, noteTimer = 0;
 const esc = (x) => String(x ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -61,6 +61,13 @@ const share = (j) => j.total ? Math.min(100, Math.floor(100 * j.done / j.total))
 const upscaleHint = (s, n) => s.upscale === 'dlss' ? 'NVIDIA scales the picture up; it costs some frame rate' : n.here ? "The game's 1080p picture, scaled up to a larger window" : "DLSS downloads NVIDIA's files the first time";
 const framesHint = (s, n) => n.scheduling === false ? 'Needs hardware-accelerated GPU scheduling: turn it on in Windows, Display, Graphics' : s.frames && S.pc.hz && s.cap * (s.frames + 1) > S.pc.hz + 5 ? `More than your ${S.pc.hz} Hz screen can show${s.cap * s.frames >= S.pc.hz ? ': less looks the same' : ''}`
   : s.frames ? 'Smoother, with a little more input delay. The FPS counter shows only the game\'s own frames' : 'NVIDIA adds frames between those of the game';
+const dlss5 = (s, n, dis) => {
+  const d = n.dlss5, j = S.job, file = !d.source ? `${d.mb} MB from Puck Peak's server, or choose your own nvngx_dlssnr.dll` : d.source === 'own' ? 'Your own file' : 'Our file, downloaded and checked';
+  const swap = d.source === 'own' ? ['ours', 'Use ours'] : d.own ? ['own', 'Use my file'] : d.source ? null : ['ours', 'Download'];
+  return set('DLSS 5 <i class="tag">Experimental</i>', !d.can ? 'Update the game engine on the Updates tab first' : s.dlss5 ? "NVIDIA's AI redraws the finished picture, menus and score too. Heavy on the graphics card"
+    : d.source ? "NVIDIA's AI redraws the finished picture. Heavy on the graphics card" : `Turning it on downloads its file first (${d.mb} MB)`, tg('data-switch="dlss5"', s.dlss5, 'DLSS 5', dis || !d.can))
+    + (d.can ? set('DLSS 5 file', file, `<div class="row">${swap ? `<button class="btn s" data-dlss5="${swap[0]}"${dis ? ' disabled' : ''}>${swap[1]}</button>` : ''}<button class="btn s" data-dlss5="pick"${dis ? ' disabled' : ''}>Choose my file</button></div>`) : '');
+};
 const seg = (name, opts, on, dis) => `<div class="seg" role="group">${opts.map(([v, t]) => `<button data-set="${name}" data-value="${v}" aria-pressed="${v === on}" class="${v === on ? 'on' : ''}"${dis ? ' disabled' : ''}>${t}</button>`).join('')}</div>`;
 const set = (b, small, ctl) => `<div class="set"><div><b>${b}</b>${small ? `<small>${small}</small>` : ''}</div>${ctl}</div>`;
 const tg = (attr, on, name, dis) => `<button class="tg${on ? ' on' : ''}" role="switch" aria-label="${name}" aria-checked="${!!on}" ${attr}${dis ? ' disabled' : ''}></button>`;
@@ -137,29 +144,33 @@ const soon = (title, text) => `<div class="page"><section class="card soon"><h2>
 // ICEHOUSE's own tabs run in a frame beside this page (tools/). Until they are ready, this card stands in its place.
 const TOOLS = ['roster', 'lines', 'ratings', 'updates'];
 const open = () => S.tools.state === 'ready';
+const framed = () => open() && !!$('#tools')?.contentWindow?.show;        // the frame is loaded and can draw a tab
 function closed(title) {
-  const t = S.tools, [text, button] = S.running ? ['NHL 24 is running. Close it to change rosters, lines or ratings.', '']
+  const t = S.tools, [text, button, wait] = S.running ? ['NHL 24 is running. Close it to change rosters, lines or ratings.', '']
     : t.need === 'game' ? ['Set up the game first: these tools read and change its roster files.', '<button class="btn main" data-go="play">Go to Play</button>']
     : t.need === 'name' ? [`Your game is in ${esc(S.game_dir)}. ICEHOUSE's tools need that folder to be called "game". Rename it, then choose it again.`, act('choose_game', 'Choose the game folder', 'btn main')]
     : t.need === 'exe' ? ['This copy of ICEHOUSE came without the roster tools.', '']
     : t.need === 'oodle' ? ["NHL 24's roster files are packed with Oodle, a library we may not give out. Your own ICEHOUSE roster launcher has it (oo2core_9_win64.dll). Choose the folder of that launcher once.", act('choose_oodle', 'Choose ICEHOUSE folder', 'btn main')]
     : t.state === 'failed' ? [`ICEHOUSE's tools stopped: ${esc(t.text)}`, act('tools_open', 'Start them again', 'btn main')]
-    : S.job ? ['Something is still being installed. The tools open when it is done.', ''] : ["Starting ICEHOUSE's tools. This takes a few seconds.", ''];
-  return `<section class="card soon"><h2>${title}</h2><p>${text}</p>${button}</section>`;
+    : S.job ? ['Something is still being installed. The tools open when it is done.', ''] : ["Starting ICEHOUSE's tools. This takes a few seconds.", '', true];
+  return `<section class="card soon"><h2>${title}</h2>${wait ? `<div class="wait"><span class="spin"></span><p>${text}</p></div>` : `<p>${text}</p>`}${button}</section>`;
 }
 let opening = false, toolStatus = null;
 async function tools() {                                    // start them when one of their tabs is on, show the frame when they run
-  const want = TOOLS.includes(tab), on = want && open(), work = $('#work');
+  const want = TOOLS.includes(tab), on = want && framed(), work = $('#work');
   if (want && S.tools.state === 'off' && !S.tools.need && !held() && !opening) { opening = true; call('tools_open').finally(() => { opening = false; }); }
-  if (on && !$('#tools')) { const f = document.createElement('iframe'); f.id = 'tools'; f.title = 'ICEHOUSE roster tools'; f.src = 'tools/index.html'; f.onload = () => tools(); work.append(f); }
-  const f = $('#tools'); work.className = 'work' + (on ? (tab === 'updates' ? ' split' : ' tools') : '');
-  const show = f?.contentWindow?.show; if (show && f.dataset.tab !== String(on && tab)) { f.dataset.tab = on && tab; show(on ? tab : null); if (on) f.focus(); }
+  if (want && open() && !$('#tools')) { const f = document.createElement('iframe'); f.id = 'tools'; f.title = 'ICEHOUSE roster tools'; f.src = 'tools/index.html'; f.onload = () => draw(true); work.append(f); }
+  const f = $('#tools'), change = f?.contentWindow?.show && (f.dataset.tab || 'false') !== String(on && tab);
+  if (change && on) f.contentWindow.show(tab);              // drawn before it is seen: no empty frame in between
+  work.className = 'work' + (on ? (tab === 'updates' ? ' split' : ' tools') : '');
+  if (change) { f.dataset.tab = on && tab; if (on) f.focus(); else f.contentWindow.show(null); }
 }
 addEventListener('message', (e) => {
   if (e.source !== $('#tools')?.contentWindow || !e.data) return;
   if (e.data.icehouse === 'say') say(e.data.text, e.data.bad);
   if (e.data.icehouse === 'status') { toolStatus = e.data.status || { text: '' }; if (S) top(); }
 });
+const discords = () => [['puckpeak', 'gg.puckpeak.com', 'Puck Peak'], ['icehouse', 'discord.gg/CjRw5SpDd2', 'Ice House']].map(([id, at, name]) => `<button data-link="${id}" title="${at}"><svg aria-hidden="true"><use href="#discord"/></svg>${name} Discord</button>`).join('');
 const P = {
   play,
   roster: () => `<div class="page">${closed('Roster')}</div>`, lines: () => `<div class="page">${closed('Lines')}</div>`, ratings: () => `<div class="page">${closed('Ratings')}</div>`,
@@ -175,32 +186,54 @@ const P = {
     const e = S.engine, s = e.settings, dis = lock();
     if (e.installed && !s) return `<div class="page"><section class="card soon"><h2>Graphics</h2><p>${esc(e.name)} has no settings file of its own yet, so ICEHOUSE leaves its settings alone. Change them in the engine itself.</p><p>If it keeps a user folder beside its exe, they appear here after its first start.</p></section></div>`;
     if (!e.installed) return soon('Graphics', 'Set up the game first: these settings belong to the game engine.');
-    return `<div class="page p-gfx"><section class="card"><div class="head"><h2>Graphics</h2><span class="r">${S.running ? 'Close NHL 24 to change these' : 'Used the next time you press Play'}</span></div><div class="scroll"><div class="grp" style="padding-top:4px">Display</div>${set('Display mode', '', seg('display', DISPLAY, s.display, dis))}${set('Window size', SIZES.some((x) => x[0] === s.size) ? 'The picture is scaled up to this size' : `Now ${esc(s.size)}`, seg('size', SIZES, s.size, dis))}${set('VSync', 'No tearing; can add a little input delay', tg('data-switch="vsync"', s.vsync, 'VSync', dis))}${s.hdr ? sw('hdr', 'HDR', 'Not tested with NHL 24 yet') : ''}
-      <div class="grp">Picture</div>${e.nvidia && e.nvidia.dlss ? set('Upscaling', upscaleHint(s, e.nvidia), seg('upscale', [['off', 'Off'], ['fsr', 'FSR'], ['dlss', 'DLSS']], s.upscale, dis)) : sw('fsr', 'FSR upscaling', "The game's 1080p picture, scaled up to a larger window")}${e.nvidia && e.nvidia.frames ? set('Frame generation', framesHint(s, e.nvidia), seg('frames', [[0, 'Off'], [1, '2x'], [2, '3x'], [3, '4x']].slice(0, e.nvidia.frames + 1), s.frames, dis)) : ''}${set('Sharpening', s.fsr ? 'Shows in a window larger than 1080p' : 'Needs FSR', `<div class="row"><input type="range" id="sharpen" min="0" max="100" step="5" value="${s.sharpen}" style="--f:${s.sharpen}%" aria-label="Sharpening"${dis || !s.fsr ? ' disabled' : ''}><b style="width:42px;text-align:right">${s.sharpen}%</b></div>`)}${sw('smooth', 'Smooth menus', 'Menus and cutscenes above 30 fps')}${set('Frame rate limit', 'Tried at 120: the game keeps its normal speed', seg('cap', CAPS.includes(s.cap) ? CAPS.map((n) => [n, String(n)]) : [...CAPS, s.cap].sort((a, b) => a - b).map((n) => [n, String(n)]), s.cap, dis))}${sw('fps', 'Show the frame rate', 'In the corner while you play')}${s.pro ? sw('pro', 'PS4 Pro mode', 'NHL 24 stays black with it. Turn it off') : ''}${sw('shaders', 'Keep shaders between runs', 'Less stutter after the first game')}</div></section>
-      <div class="col">${card('This PC', '', `<div style="padding:0 20px 14px">${pcRows()}${kv('Screen', `${Math.round(screen.width * devicePixelRatio)} × ${Math.round(screen.height * devicePixelRatio)}`)}${kv('Engine', esc(e.name))}</div>`)}
+    return `<div class="page p-gfx"><section class="card"><div class="head"><h2>Graphics</h2><span class="r">${S.running ? 'Close NHL 24 to change these' : 'Used the next time you press Play'}</span></div><div class="scroll"><div class="grp" style="padding-top:4px">Display</div>${set('Display mode', '', seg('display', DISPLAY, s.display, dis))}${set('Window size', s.display !== 'window' ? 'For a window. Full screen fills your whole screen' : SIZES.some((x) => x[0] === s.size) ? 'The picture is scaled up to this size' : `Now ${esc(s.size)}`, seg('size', SIZES, s.size, dis))}${set('VSync', 'No tearing; can add a little input delay', tg('data-switch="vsync"', s.vsync, 'VSync', dis))}${s.hdr ? sw('hdr', 'HDR', 'Not tested with NHL 24 yet') : ''}
+      <div class="grp">Picture</div>${e.nvidia && e.nvidia.dlss ? set('Upscaling', upscaleHint(s, e.nvidia), seg('upscale', [['off', 'Off'], ['fsr', 'FSR'], ['dlss', 'DLSS']], s.upscale, dis)) : sw('fsr', 'FSR upscaling', "The game's 1080p picture, scaled up to a larger window")}${e.nvidia && e.nvidia.frames ? set('Frame generation', framesHint(s, e.nvidia), seg('frames', [[0, 'Off'], [1, '2x'], [2, '3x'], [3, '4x']].slice(0, e.nvidia.frames + 1), s.frames, dis)) : ''}${e.nvidia && e.nvidia.dlss ? dlss5(s, e.nvidia, dis) : ''}${set('Sharpening', s.fsr ? 'Shows in a window larger than 1080p' : 'Needs FSR', `<div class="row"><input type="range" id="sharpen" min="0" max="100" step="5" value="${s.sharpen}" style="--f:${s.sharpen}%" aria-label="Sharpening"${dis || !s.fsr ? ' disabled' : ''}><b style="width:42px;text-align:right">${s.sharpen}%</b></div>`)}${sw('smooth', 'Smooth menus', 'Menus and cutscenes above 30 fps')}${set('Frame rate limit', 'Tried at 120: the game keeps its normal speed', seg('cap', CAPS.includes(s.cap) ? CAPS.map((n) => [n, String(n)]) : [...CAPS, s.cap].sort((a, b) => a - b).map((n) => [n, String(n)]), s.cap, dis))}${sw('fps', 'Show the frame rate', 'In the corner while you play')}${s.pro ? sw('pro', 'PS4 Pro mode', 'NHL 24 stays black with it. Turn it off') : ''}${sw('shaders', 'Keep shaders between runs', 'Less stutter after the first game')}</div></section>
+      <div class="col">${card('This PC', '', `<div style="padding:0 20px 14px">${pcRows()}${kv('Screen', `${Math.round(screen.width * devicePixelRatio / 2) * 2} × ${Math.round(screen.height * devicePixelRatio / 2) * 2}`)}${kv('Engine', esc(e.name))}</div>`)}
       ${e.lacks.includes('stable') ? '' : card('If something is wrong', '', pref('stable', 'Stable mode', 'Waits for the graphics card; a little slower, fewer rare crashes') + (e.lacks.includes('diag') ? '' : pref('diag', 'More details in the log', 'For a report. Turn it off again: it slows the game')))}</div></div>`;
   },
+  multi: () => `<div class="page"><section class="card soon multi"><i class="tag">Under construction</i><h2>Multiplayer</h2><p>Online play for NHL 24 is being built. It is not in version ${esc(S.version)} yet; a launcher update brings it to this tab.</p><p>News comes on our Discords first.</p><div class="links">${discords()}</div></section></div>`,
   updates() {
     const dis = held();
     const eng = !S.main_installed ? ['Not installed', act('get_engine', 'Install', 'btn s', dis)]
       : S.engine_update ? [`v${esc(S.newest)} is out${S.main_version ? `, you have v${esc(S.main_version)}` : ''}`, act('get_engine', 'Update', 'btn main', dis)]
       : [`${S.main_version ? `v${esc(S.main_version)}, ` : ''}${S.newest ? 'up to date' : 'could not check'}`, act('check_engine', 'Check again', 'btn s', dis)];
     return `<div class="page p-updates"><div class="col">${card('Programs', '', set('nhl24pc by HajDEO', eng[0], eng[1]) + set('ICEHOUSE launcher', S.own_update ? `${esc(S.own_update)} is out, you have ${esc(S.version)}` : `Version ${esc(S.version)}`, S.own_update ? act('update_launcher', 'Update', 'btn main', dis) : '') + set('Something wrong?', 'A zip with your logs and settings. Your name and folders are taken out.', act('make_report', 'Make a report', 'btn s')) + (S.job ? `<p class="pp">${esc(S.job.text)}${share(S.job) === null ? '' : `, ${share(S.job)}%`}</p>` : S.problem ? `<p class="pp err">${esc(S.problem)}</p>` : '<p class="pp">An update keeps your saves, settings and keys.</p>'))}
-      ${card('Credits', '', '<p class="pp">Rosters, lines and ratings by ICEHOUSE. Launcher by Puck Peak. The game engine is nhl24pc by HajDEO, built on shadPS4 (GPL-2.0). ICEHOUSE starts it as a separate program.</p><p class="pp">Not affiliated with EA SPORTS or the NHL. You need your own copy of NHL 24.</p>')}</div>${open() ? '<div></div>' : closed('Roster updates')}</div>`;
+      ${card('About', '', `<div class="links">${discords()}<button class="kofi" data-link="kofi" title="ko-fi.com/iksperial"><i>☕</i>Support the development</button></div>` + '<p class="pp">Rosters, lines and ratings by ICEHOUSE. Launcher by Puck Peak. The game engine is nhl24pc by HajDEO, built on shadPS4 (GPL-2.0). ICEHOUSE starts it as a separate program.</p><p class="pp">Not affiliated with EA SPORTS or the NHL. You need your own copy of NHL 24.</p>')}</div>${framed() ? '<div></div>' : closed('Roster updates')}</div>`;
   },
 };
 
-// ---- drawing: the page is made again only when something on it changed
+// ---- drawing: only what changed on the page is touched. Making it all again blinked: what is under the pointer lost its light
+function patch(box, html) {
+  const t = document.createElement('template'); t.innerHTML = html; same(box, t.content);
+}
+function same(a, b) {
+  let x = a.firstChild;
+  for (let y = b.firstChild, next; y; y = next) {
+    next = y.nextSibling;
+    if (!x) { a.append(y); continue; }
+    const after = x.nextSibling;
+    if (x.nodeName !== y.nodeName) x.replaceWith(y);
+    else if (x.nodeType !== 1) { if (x.data !== y.data) x.data = y.data; }
+    else {
+      for (const { name } of [...x.attributes]) if (!y.hasAttribute(name)) x.removeAttribute(name);
+      for (const { name, value } of y.attributes) if (x.getAttribute(name) !== value) x.setAttribute(name, value);
+      same(x, y);
+      if (x.matches('select, input') && x.value !== y.value) x.value = y.value;
+    }
+    x = after;
+  }
+  while (x) { const after = x.nextSibling; x.remove(); x = after; }
+}
 function top() {
   const j = S.job, run = S.running, b = $('#play'), p = j ? share(j) : null, off = !ready() || !S.engine.installed || held();
   b.disabled = !!off; b.className = 'play' + (run ? ' running' : '');
-  b.innerHTML = run ? `Playing${S.mine ? ' ' + clock(S.elapsed) : ''}` : j ? `Installing${p === null ? '' : ` ${p}%`}` : `${off ? '' : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3l15 9-15 9z"/></svg>'}Play NHL 24`;
-  $('#ver').textContent = `ICEHOUSE ${S.version}`;
-  $('#status').innerHTML = note ? `<span class="${note.bad ? 'err' : 'ok'}">${esc(note.text)}</span>` : TOOLS.includes(tab) && open() && toolStatus?.text ? `<span class="${{ bad: 'err', error: 'err', caution: 'warn', warning: 'warn', good: 'ok' }[toolStatus.tone] || ''}">${esc(toolStatus.text)}</span>`
+  patch(b, run ? `Playing${S.mine ? ' ' + clock(S.elapsed) : ''}` : j ? `${S.main_installed && j.kind === 'engine' ? 'Working' : 'Installing'}${p === null ? '' : ` ${p}%`}` : `${off ? '' : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3l15 9-15 9z"/></svg>'}Play NHL 24`);
+  patch($('#ver'), `ICEHOUSE ${esc(S.version)}`);
+  patch($('#status'), note ? `<span class="${note.bad ? 'err' : 'ok'}">${esc(note.text)}</span>` : TOOLS.includes(tab) && open() && toolStatus?.text ? `<span class="${{ bad: 'err', error: 'err', caution: 'warn', warning: 'warn', good: 'ok' }[toolStatus.tone] || ''}">${esc(toolStatus.text)}</span>`
     : S.tools.busy ? 'ICEHOUSE is changing the rosters in your game'
     : run ? '<b class="ok">NHL 24 is running.</b> Close it to change saves, settings or the engine.'
     : j ? `${esc(j.text)}${j.total ? `: ${size(j.done)} of ${size(j.total)}` : ''}` : S.problem ? `<span class="err">${esc(S.problem)}</span>` : S.waiting ? 'Waiting for the 1.60 update in your PKG folder'
-    : !ready() ? 'Choose the folder with your PKGs to start' : !S.engine.installed ? '<span class="warn">The engine is not installed</span>' : '<b class="ok">✓ Ready to play</b>';
+    : !ready() ? 'Choose the folder with your PKGs to start' : !S.engine.installed ? '<span class="warn">The engine is not installed</span>' : '<b class="ok">✓ Ready to play</b>');
 }
 function draw(force) {
   if (!S) return;
@@ -209,13 +242,10 @@ function draw(force) {
   const { elapsed, ...rest } = S, key = JSON.stringify([tab, rest]);
   if (key === shown && !force) return;
   if (!force && document.activeElement && document.activeElement.matches('main select, main input[type=range]')) return;   // not under the player's hand
-  const same = $('#main').dataset.tab === tab, keep = same ? [...document.querySelectorAll('main .scroll')].map((x) => x.scrollTop) : [];
-  const f = document.activeElement, focus = same && f && f.closest('main') ? [...document.querySelectorAll('main button')].indexOf(f) : -1;
   shown = key;
-  $('#tabs').innerHTML = TABS.map(([id, n]) => `<button class="tab${tab === id ? ' on' : ''}" role="tab" aria-selected="${tab === id}" data-go="${id}">${n}</button>`).join('');
-  $('#main').innerHTML = P[tab](); $('#main').dataset.tab = tab;
-  document.querySelectorAll('main .scroll').forEach((x, i) => { x.scrollTop = keep[i] || 0; });
-  if (focus >= 0) document.querySelectorAll('main button')[focus]?.focus({ preventScroll: true });
+  const main = $('#main'), html = P[tab]();
+  patch($('#tabs'), TABS.map(([id, n]) => `<button class="tab${tab === id ? ' on' : ''}" role="tab" aria-selected="${tab === id}" data-go="${id}">${n}</button>`).join(''));
+  if (main.dataset.tab === tab) patch(main, html); else { main.innerHTML = html; main.dataset.tab = tab; }
 }
 
 // ---- the launcher
@@ -285,6 +315,7 @@ addEventListener('click', async (e) => {
   if ('custom' in d) return customBox();
   if ('aside' in d) { closeBox(); return doAct('set_rosters_aside'); }
   if (d.copy) { closeBox(); const r = await call('copy_saves', d.copy); if (!r.error) say(DONE.copy_saves); return; }
+  if (d.dlss5) return call('use_dlss5', d.dlss5);
   if (d.key) { waitKey = waitKey === d.key ? null : d.key; return draw(true); }
   if (d.go) { waitKey = null; tab = d.go; draw(true); if (S.custom_roster && !told && ready() && !S.running && TOOLS.includes(tab)) customBox(); return; }
   if (d.act) return doAct(d.act, d.value);

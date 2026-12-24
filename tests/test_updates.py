@@ -58,22 +58,24 @@ def test_a_newer_engine_in_the_exe_is_offered(ready, root, engine_zip, tmp_path,
     assert not ready.state()["engine_update"]
     inside = tmp_path / "exe"
     inside.mkdir()
-    shutil.copy(engine_zip, inside / "NHL24-PC-v0.9.5.1-icehouse.zip")
+    shutil.copy(engine_zip, inside / "NHL24-PC-v0.9.5.2-icehouse.zip")
     monkeypatch.setattr(sys, "_MEIPASS", str(inside), raising=False)
     s = ready.state()
-    assert s["engine_update"] and s["newest"] == "0.9.5.1"
+    assert s["engine_update"] and s["newest"] == "0.9.5.2"
     monkeypatch.setenv("ICEHOUSE_RELEASES", "http://127.0.0.1:9/no")                     # needs no download
     assert ready.get_engine() == {}
     wait(lambda: not ready.state()["job"])
     s = ready.state()
-    assert s["main_version"] == "0.9.5.1" and not s["engine_update"] and s["problem"] is None
+    assert s["main_version"] == "0.9.5.2" and not s["engine_update"] and s["problem"] is None
 
 
 def test_links_open_only_our_pages(launcher, monkeypatch):
     opened = []
     monkeypatch.setattr(api.webbrowser, "open", opened.append)
-    page = open(os.path.join(os.path.dirname(api.__file__), "web", "index.html"), encoding="utf-8").read()
-    assert sorted(re.findall(r'data-link="(\w+)"', page)) == sorted(api.LINKS)
+    web = os.path.join(os.path.dirname(api.__file__), "web")
+    page, app = (open(os.path.join(web, name), encoding="utf-8").read() for name in ("index.html", "app.js"))
+    about = re.findall(r"\['(\w+)', '[\w.]+(?:/\w+)?', '[\w ]+ ?[\w]*'\]", app.split("const discords")[1].split("\n")[0])
+    assert sorted(re.findall(r'data-link="(\w+)"', page + app) + about) == sorted(api.LINKS)
     assert all(launcher.open_link(n) == {} for n in api.LINKS) and opened == list(api.LINKS.values())
     assert "error" in launcher.open_link("https://example.com") and len(opened) == 6
 

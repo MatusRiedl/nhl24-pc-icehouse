@@ -76,12 +76,14 @@ button:disabled { cursor: not-allowed; }
 @media (max-width: 1400px) { .appdock .dk { padding: 0 9px 0 5px; gap: 6px; font-size: 12.5px; letter-spacing: .05em; } .appdock .dk img { width: 26px; height: 26px; } .appdock .dk b i { display: none; } }
 
 /* the two Discords, under the tabs on every page */
-.invite { position: relative; z-index: 1; flex: none; display: flex; justify-content: center; align-items: center; gap: 10px; margin: -2px 0 12px; font-size: 13.5px; color: var(--text-2); }
-.invite button { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 14px 0 11px; border-radius: 3px; background: #5865F2; color: #fff; font-size: 13.5px; font-weight: 700; white-space: nowrap; }
-.invite button:hover { filter: brightness(1.12); }
-.invite .kofi { margin-left: 8px; padding-left: 7px; background: linear-gradient(135deg, #9d6535, #bf7a3f); }
-.invite .kofi i { font-style: normal; font-size: 15px; line-height: 1; font-family: "Segoe UI Emoji", sans-serif; }
-.invite svg { width: 17px; height: 17px; fill: currentColor; }
+.links { display: flex; flex-wrap: wrap; gap: 10px; padding: 2px 20px 14px; } .soon .links { padding: 8px 0 0; }
+.links button { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 15px 0 12px; border-radius: 3px; background: #5865F2; color: #fff; font-size: 14px; font-weight: 700; white-space: nowrap; }
+.links button:hover { filter: brightness(1.12); } .links svg { width: 18px; height: 18px; fill: currentColor; }
+.links .kofi { background: linear-gradient(135deg, #9d6535, #bf7a3f); } .links .kofi i { font-style: normal; font-size: 15px; line-height: 1; font-family: "Segoe UI Emoji", sans-serif; }
+.tag { display: inline-block; padding: 2px 8px 3px; margin-left: 6px; border-radius: 2px; background: rgba(248, 197, 58, .14); color: #FFE6A3; font: 700 11.5px/1.3 var(--font); letter-spacing: .04em; vertical-align: 1px; } .multi .tag { align-self: flex-start; margin: 0 0 14px; font-size: 13px; }
+/* working: a round ring with a fading tail */
+.spin { flex: none; display: inline-block; width: 26px; height: 26px; border-radius: 50%; background: conic-gradient(rgba(31, 227, 223, 0) 12%, var(--accent)); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3.5px), #000 calc(100% - 3px)); mask: radial-gradient(farthest-side, transparent calc(100% - 3.5px), #000 calc(100% - 3px)); animation: spin .85s linear infinite; }
+@keyframes spin { to { transform: rotate(1turn); } } .wait { display: flex; align-items: center; gap: 16px; } .soon .wait p { margin: 0; }
 
 /* tabs: the active one is a solid block, like the game's menu */
 .tabs { position: relative; z-index: 2; flex: none; display: flex; justify-content: center; align-items: center; gap: 4px; padding: 2px 16px 12px; }
@@ -192,3 +194,5 @@ tr.pk { cursor: pointer; } tr.pk.on td { background: var(--accent); color: var(-
 @media (max-width: 1250px) { .set { gap: 12px; padding: 7px 16px; } .set .seg button { padding: 0 9px; } }
 
 .soon .btn { align-self: flex-start; }
+/* Programs and About scroll together in a low window */
+.p-updates > .col { overflow-y: auto; scrollbar-width: thin; scrollbar-color: #59617d transparent; } .p-updates > .col > .card { flex: none; }

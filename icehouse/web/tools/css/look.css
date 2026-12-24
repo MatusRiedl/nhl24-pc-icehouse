@@ -63,3 +63,6 @@ html, body { background: transparent; }
 .tab-lines .ln-slot.on { box-shadow: inset 0 0 0 2px var(--accent), 0 0 14px var(--glow); }
 .tab-lines .ln-slot.hole.on { box-shadow: inset 0 0 0 2px var(--accent); }
 .ro-gear .ro-eq-opt.on { box-shadow: inset 0 0 0 2px var(--accent); }
+
+/* a pick shows at once and once: no fade after the light of pointing at it */
+.rteam, .tbl-row, .item { transition: none; }

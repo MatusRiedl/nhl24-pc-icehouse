@@ -7,7 +7,8 @@ import time
 
 PREFS = "icehouse.json"
 BUSY_WAIT = 1.0                     # seconds to wait for a file that an antivirus holds for a moment
-DEFAULTS = {"backup": True, "hide": False, "stable": False, "diag": False, "auto_rosters": False, "auto_ratings": False}
+DEFAULTS = {"backup": True, "hide": False, "stable": False, "diag": False, "auto_rosters": False, "auto_ratings": False,
+            "dlss5_own": False}
 PRIORITIES = ("normal", "higher", "high")
 _lock = threading.RLock()
 
@@ -18,8 +19,9 @@ SWITCHES = {                        # name -> (section, key, value when the file
     "hdr": ("GPU", "hdr_allowed", False), "fsr": ("GPU", "fsr_enabled", True), "smooth": ("GPU", "ignore_flip_rate", True),
     "pro": ("General", "neo_mode", False), "shaders": ("Vulkan", "pipeline_cache_enabled", True),
     "one_player": ("Input", "merge_controllers", False), "motion": ("Input", "motion_controls_enabled", True),
-    "fps": ("General", "show_fps_counter", False)}
+    "fps": ("General", "show_fps_counter", False), "dlss5": ("GPU", "dlss_nr", False)}
 UPSCALERS = {"off": "off", "fsr": "fsr1", "dlss": "dlss"}       # an engine without DLSS only knows fsr_enabled
+FIRST = (("display", "fullscreen"), ("size", "1080p"))         # what a new player starts with
 CAPS = (60, 90, 120, 144)            # the game's own is 60
 
 
@@ -136,6 +138,8 @@ def engine_changes(name, value):
         return [("GPU", "upscaler", UPSCALERS[value]), ("GPU", "fsr_enabled", value == "fsr")]
     if name == "frames" and value in (0, 1, 2, 3) and not isinstance(value, bool):
         return [("GPU", "frame_gen", "dlss" if value else "off")] + ([("GPU", "frame_gen_frames", value)] if value else [])
+    if name == "dlss5_file" and isinstance(value, str):
+        return [("GPU", "dlss_nr_dll", value)]
     if name == "cap" and value in CAPS and not isinstance(value, bool):
         return [("GPU", "vblank_frequency", value)]
     if name == "sharpen" and isinstance(value, int) and not isinstance(value, bool) and 0 <= value <= 100:

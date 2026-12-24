@@ -39,6 +39,8 @@ if ($exe.IndexOf($root, [StringComparison]::OrdinalIgnoreCase) -ge 0 -or $exe.In
 $out = Join-Path $work "pack\$(Get-Date -Format 'yyyyMMdd-HHmmss')\$name"        # always a new folder: nothing from a test run gets in
 New-Item -ItemType Directory -Force $out | Out-Null
 Copy-Item -Force (Join-Path $build 'nhl24.exe'), (Join-Path $src 'LICENSE') $out
+$bridge = Join-Path $build 'nvngx.dll_dlssnr.dll'          # ours, GPL: it starts DLSS 5's model
+if (Test-Path $bridge) { Copy-Item -Force $bridge $out }
 $crt = Get-ChildItem (Join-Path $vs 'VC\Redist\MSVC\*\x64\Microsoft.VC143.CRT') -Directory | Sort-Object FullName | Select-Object -Last 1
 foreach ($dll in 'msvcp140.dll', 'msvcp140_atomic_wait.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') { Copy-Item -Force (Join-Path $crt.FullName $dll) $out }
 Copy-Item -Force -Recurse (Join-Path $src 'release\user') $out                       # HajDEO's settings, keys and patches

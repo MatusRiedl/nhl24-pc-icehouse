@@ -17,11 +17,14 @@ What changed in each version, for players.
 - A warning when a custom roster made in the game hides your edits, and a button to set it aside.
 - Save backups before every Play, Restore, and copying saves to another engine.
 - Graphics settings, keyboard keys and stick dead zones. L1 and R1 change the tab.
-- Buttons for our NHL Legacy, NHL 19 and NHL 27 launchers, and for the Puck Peak and Ice House Discords.
+- Buttons for our NHL Legacy, NHL 19 and NHL 27 launchers.
 - Rosters checked when the launcher opens and new ratings every Monday, if you switch them on. Nothing goes into your game until you say so.
 - A list of your last runs, with the log of a run that ended with an error.
 - A frame rate limit of 60, 90, 120 or 144, and a frame rate counter.
 - DLSS upscaling on NVIDIA RTX cards, and frame generation on RTX 40 and 50.
 - Game priority, more details in the log, and a list to change between several copies of the game.
-- A Ko-fi button to support the development.
+- DLSS 5 on NVIDIA RTX cards, experimental: with the file we provide, or your own.
+- A new player starts in full screen, at 1080p.
+- About, on the Updates tab: both Discords and a Ko-fi button to support the development.
+- A Multiplayer tab, under construction.
 - Launcher updates, and a report zip without your name or folders.

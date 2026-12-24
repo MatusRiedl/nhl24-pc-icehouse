@@ -282,12 +282,12 @@ export default function Roster({ go }) {
   const setRating = (k, v) => { setForm((f) => ({ ...f, ratings: { ...(f.ratings || {}), [k]: v } })); setDirty(true); };
   const apply = () => { if (dirty) call('roster_apply', changes(c, form)); };
   const undo = () => call('roster_undo', dirty ? 'typed' : 'applied');
-  const pick = (id) => { if (!c || id !== c.id) call('roster_player', id, draft); };
+  const pick = (id) => (!c || id !== c.id ? call('roster_player', id, draft) : null);
 
   if (!s) return null;
   if (!s.loaded) {
     return html`<${Card} title="Roster" className="ro-none"><div class="card-body fill ro-none-body">
-      <div class="ro-none-box"><b>${s.why || 'Reading the roster…'}</b>
+      <div class="ro-none-box">${/^Reading/.test(s.why || 'Reading') && html`<span class="spin" role="progressbar" aria-label="Reading"></span>`}<b>${s.why || 'Reading the roster…'}</b>
         ${s.can_play_tab && html`<${Button} kind="primary" onClick=${() => go('play')}>Go to Play<//>`}</div></div><//>`;
   }
   return html`<div class=${cls('ro-tab', s.busy && 'busy')}>

@@ -155,6 +155,8 @@ def install(root, zip_path, version):
     """Put a checked nhl24pc zip into engines\\nhl24pc. Program files are replaced; the player's saves, settings and keys
     stay. It is unpacked beside the old version first, so a full disk or a damaged zip changes nothing."""
     target, new = main_folder(root), main_folder(root) + ".new"
+    settings = os.path.join(target, "user", "config.json")
+    first = not os.path.exists(settings)
     shutil.rmtree(new, ignore_errors=True)
     try:
         with zipfile.ZipFile(zip_path) as z:
@@ -174,6 +176,8 @@ def install(root, zip_path, version):
             os.makedirs(os.path.dirname(path), exist_ok=True)
             os.replace(os.path.join(new, *parts), path)
         os.makedirs(os.path.join(target, "user"), exist_ok=True)
+        for name, value in config.FIRST if first else ():
+            config.write_engine(settings, name, value)
     finally:
         shutil.rmtree(new, ignore_errors=True)
     config.update(root, engine_version=version.lstrip("v"))

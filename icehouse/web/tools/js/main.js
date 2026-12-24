@@ -14,7 +14,7 @@ import * as updates from './tabs/updates.js';
 const TABS = { roster, lines, ratings, updates };
 const TEAM = ['roster', 'lines'];
 let pick = null, first = null;
-window.show = (id) => { if (pick) pick(id); else first = id; };
+window.show = (id) => { if (pick) window.ReactDOM.flushSync(() => pick(id)); else first = id; };      // drawn when it returns
 
 class Boundary extends window.React.Component {
   constructor(props) { super(props); this.state = { error: null }; }
@@ -66,4 +66,4 @@ function App() {
     </main><${EditsWindow}/><${Question} q=${question}/></div>`;
 }
 
-window.ReactDOM.createRoot(document.getElementById('root')).render(html`<${App}/>`);
+window.ReactDOM.flushSync(() => window.ReactDOM.createRoot(document.getElementById('root')).render(html`<${App}/>`));   // show() works from here on

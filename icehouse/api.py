@@ -12,7 +12,7 @@ import webbrowser
 import zipfile
 import zlib
 
-from . import __version__, archive, config, controls, download, engines, home, install, launch, nvidia, pc, report, roster, saves, update, xlsx
+from . import __version__, archive, config, controls, dlss5, download, engines, home, install, launch, nvidia, pc, report, roster, saves, update, xlsx
 
 RUNNING = "NHL 24 is running. Close it first."
 BUSY = "Something is still being installed."
@@ -33,9 +33,9 @@ def _said(e):
     if isinstance(e, (install.Problem, ValueError)) and str(e):
         return str(e)
     if isinstance(e, urllib.error.HTTPError):
-        return f"GitHub answered with error {e.code}. Try again later."
+        return f"The server answered with error {e.code}. Try again later."
     if isinstance(e, (urllib.error.URLError, ConnectionError, TimeoutError)):
-        return "No connection to GitHub. Check your internet and try again."
+        return "No connection to the server. Check your internet and try again."
     if getattr(e, "winerror", None) in (225, 226):
         return download.BLOCKED.format(os.path.basename(e.filename or "a file"))
     if isinstance(e, OSError):
@@ -183,7 +183,7 @@ class Api:
             "version": __version__, "game": have, "game_dir": game, "pkgs": prefs.get("pkgs"),
             "waiting": bool(have and not have["ready"] and prefs.get("pkgs") and not self._job),
             "engine": {**engine, "settings": config.read_engine(settings) if settings else None,
-                       "nvidia": nvidia.about(engine, self._pc.get("gpu_name")), "user": user, "shared": engine["installed"] and not engines.beside(engine)},
+                       "nvidia": self._nvidia(engine, prefs), "user": user, "shared": engine["installed"] and not engines.beside(engine)},
             "keys": controls.read(engines.keys_file(engine)) if settings and engine["installed"] else None,
             "engines": engines.listing(self._root), "main_installed": main["installed"], "main_version": main["version"],
             "newest": newest,
@@ -330,10 +330,11 @@ class Api:
                 continue
 
     # ---- setting up
-    def _pick(self, exe=False):
+    def _pick(self, file=None):
+        """A folder, or a file of the kind `file` names."""
         import webview
-        kind = webview.FileDialog.OPEN if exe else webview.FileDialog.FOLDER
-        args = {"file_types": ("Programs (*.exe)",)} if exe else {}
+        kind = webview.FileDialog.OPEN if file else webview.FileDialog.FOLDER
+        args = {"file_types": (file,)} if file else {}
         found = self._window.create_file_dialog(kind, **args)
         return os.path.abspath(found[0]) if found else None
 
@@ -445,7 +446,7 @@ class Api:
     @_answer
     def add_engine(self, exe=False):
         self._free()
-        path = self._pick(exe)
+        path = self._pick("Programs (*.exe)" if exe else None)
         if path:
             engines.add(self._root, path)
 
@@ -502,8 +503,12 @@ class Api:
             if ask and not yes:
                 return {"ask": " ".join(ask) + " Play anyway?"}
             self._stop_tools()                     # the game needs the memory
-            if config.load(self._root)["backup"]:
+            prefs, settings = config.load(self._root), engines.config_file(engine)
+            if prefs["backup"]:
                 saves.backup(self._root, engine, user)
+            can = self._nvidia(engine, prefs) if settings else None
+            if can and config.read_engine(settings)["dlss5"]:         # the folder may have moved since it was turned on
+                config.write_engine(settings, "dlss5_file", dlss5.file(self._root, prefs["dlss5_own"]) or "")
             self._game.start(engines.command(engine, self._eboot()), engines.environment(engine, config.load(self._root)),
                              self._priority(config.load(self._root)))
         if config.load(self._root)["hide"] and self._window:
@@ -647,12 +652,53 @@ class Api:
         if not path or name in engine["lacks"]:
             raise ValueError("Change this in the engine itself.")
         if name in ("upscale", "frames") and value in ("dlss", 1, 2, 3):
-            can = nvidia.about(engine, self._pc.get("gpu_name"))
+            can = self._nvidia(engine)
             if not can or not (can["dlss"] if name == "upscale" else 0 < value <= can["frames"]):
                 raise ValueError("Your graphics card or this engine can't do that.")
             if not can["here"]:
                 return self._start_job("engine", "Getting NVIDIA's files", lambda: self._get_nvidia(engine, path, name, value))
+        if name == "dlss5" and value:
+            can = self._nvidia(engine)
+            if not can or not can["dlss"] or not can["dlss5"]["can"]:
+                raise ValueError("Your graphics card or this engine can't do that.")
+            if not can["dlss5"]["source"]:
+                return self._start_job("engine", "Getting the DLSS 5 file", lambda: self._get_dlss5(path))
         config.write_engine(path, name, value)
+
+    def _nvidia(self, engine, prefs=None):
+        """What the graphics card and this engine can do; None when the engine has none of it."""
+        can = nvidia.about(engine, self._pc.get("gpu_name"))
+        return can and {**can, "dlss5": dlss5.about(self._root, engine, (prefs or config.load(self._root))["dlss5_own"])}
+
+    def _get_dlss5(self, path=None):
+        """Download it, and turn DLSS 5 on when `path`, the engine's settings, is given."""
+        text = "Downloading the DLSS 5 file"
+        self._say(text, 0, 0)
+        dlss5.get(self._root, lambda done, total: self._say(text, done, total), self._cancel)
+        if path:
+            config.write_engine(path, "dlss5", True)
+
+    @_answer
+    def use_dlss5(self, whose):
+        """Whose DLSS 5 file Play uses. "pick" lets the player choose their own, "ours" downloads ours when it isn't there."""
+        self._free()
+        if whose == "pick":
+            path = self._pick("DLSS 5 (*.dll)")
+            if not path:
+                return None
+            dlss5.check(path)
+            return self._start_job("engine", "Copying your DLSS 5 file", lambda: self._take_dlss5(path))
+        have = dlss5.about(self._root, {"exe": ""}, whose == "own")["source"]
+        if whose == "ours" and have != "ours":
+            def work():
+                self._get_dlss5()
+                config.update(self._root, dlss5_own=False)
+            return self._start_job("engine", "Getting the DLSS 5 file", work)
+        config.update(self._root, dlss5_own=whose == "own")
+
+    def _take_dlss5(self, path):
+        dlss5.take(self._root, path)
+        config.update(self._root, dlss5_own=True)
 
     def _get_nvidia(self, engine, path, name, value):
         text = "Downloading NVIDIA's files"
