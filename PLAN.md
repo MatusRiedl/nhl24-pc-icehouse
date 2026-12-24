@@ -64,7 +64,7 @@ launcher folders with letters outside the PC's own code page.
 
 ## Next steps
 1. Owner: approve the motion mockup (`mockup/motion.html`, made by `mockup/motion/build.py`). Then: both files into `icehouse/web`, loaded by `index.html` and `tools/index.html`, new exe, new check of every tab.
-2. Owner: add the four files to the draft release, then make the repository public and press Publish.
+2. Put the new text and file names (engine 0.9.5.2) into the draft release on GitHub: it still has the old ones. Owner: add the four files, then make the repository public and press Publish.
 3. After that: first start from the public release on a clean PC, up to Ready to play.
 4. If wanted: Puck Peak's league translation for AHL, junior and European players, and one nightly ratings file from puckpeak.com.
 5. Ask ICEHOUSE for: their nhl24 build, the mod files behind their unused mod switches, what the Stats tab should show, a Discord application id. Send them the bugs we corrected (listed in `helper/Fixes.cs`, `Originals.cs` and `Rollback.cs`). Gaps: `docs/notes/icehouse-gaps.md`.

@@ -159,7 +159,8 @@ let opening = false, toolStatus = null;
 async function tools() {                                    // start them when one of their tabs is on, show the frame when they run
   const want = TOOLS.includes(tab), on = want && framed(), work = $('#work');
   if (want && S.tools.state === 'off' && !S.tools.need && !held() && !opening) { opening = true; call('tools_open').finally(() => { opening = false; }); }
-  if (want && open() && !$('#tools')) { const f = document.createElement('iframe'); f.id = 'tools'; f.title = 'ICEHOUSE roster tools'; f.src = 'tools/index.html'; f.onload = () => draw(true); work.append(f); }
+  if (open() && !$('#tools')) {                             // loaded ahead: the first click on a tab finds it there
+    const f = document.createElement('iframe'); f.id = 'tools'; f.title = 'ICEHOUSE roster tools'; f.src = 'tools/index.html'; f.onload = () => draw(true); work.append(f); }
   const f = $('#tools'), change = f?.contentWindow?.show && (f.dataset.tab || 'false') !== String(on && tab);
   if (change && on) f.contentWindow.show(tab);              // drawn before it is seen: no empty frame in between
   work.className = 'work' + (on ? (tab === 'updates' ? ' split' : ' tools') : '');
@@ -217,8 +218,9 @@ function same(a, b) {
     else {
       for (const { name } of [...x.attributes]) if (!y.hasAttribute(name)) x.removeAttribute(name);
       for (const { name, value } of y.attributes) if (x.getAttribute(name) !== value) x.setAttribute(name, value);
+      const v = y.value;                                    // same() takes nodes out of y
       same(x, y);
-      if (x.matches('select, input') && x.value !== y.value) x.value = y.value;
+      if (x.matches('select, input') && x.value !== v) x.value = v;
     }
     x = after;
   }
