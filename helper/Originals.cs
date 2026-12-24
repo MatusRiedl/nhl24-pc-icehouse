@@ -54,11 +54,11 @@ static class Originals
 
     public static long? LengthOf(ModStore store, string file) => Read(store).FirstOrDefault(k => string.Equals(k.Key, file, StringComparison.OrdinalIgnoreCase)).Value?.Length;
 
-    /// <summary>Before a save writes: a file that no save has touched yet is noted as it is.</summary>
+    /// <summary>Before a save writes: a file that no save in the game has touched yet is noted as it is. Undone saves stay in the list.</summary>
     static void Keep(ModStore __instance, ModEntry __0, string __1)
     {
         var known = Read(__instance);
-        var others = __instance.Entries.Where(e => e != __0).SelectMany(e => e.Patches).Select(p => p.File).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var others = __instance.Entries.Where(e => e != __0 && __instance.AnyNewBytes(e, __1)).SelectMany(e => e.Patches).Select(p => p.File).ToHashSet(StringComparer.OrdinalIgnoreCase);
         bool more = false;
         foreach (var file in __0.Patches.Where(p => !p.NewFile).GroupBy(p => p.File, StringComparer.OrdinalIgnoreCase))
         {

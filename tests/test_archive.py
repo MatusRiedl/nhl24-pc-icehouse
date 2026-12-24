@@ -3,6 +3,7 @@ import struct
 import subprocess
 import threading
 import zipfile
+import zlib
 
 import pytest
 
@@ -39,6 +40,39 @@ def pack(path, source):
     else:
         subprocess.run([SEVEN, "a", "-bso0", str(path), os.path.join(source, "*")] + (["-v4k"] if "split" in str(path) else []), check=True)
     return str(path)
+
+
+def rar(path, source, parts=1):
+    """A RAR 5 archive with its files stored as they are, written by the published format: no program here makes one."""
+    def num(n):
+        out = b""
+        while n > 127:
+            out, n = out + bytes([n & 127 | 128]), n >> 7
+        return out + bytes([n])
+
+    def block(body, data=b""):
+        head = num(len(body)) + body
+        return struct.pack("<I", zlib.crc32(head)) + head + data
+
+    volumes = [b""] * parts
+    for at, _, files in os.walk(source):
+        for f in files:
+            data = open(os.path.join(at, f), "rb").read()
+            name = os.path.relpath(os.path.join(at, f), source).replace("\\", "/").encode()
+            pieces = [data] if len(data) < 1000 else [data[i * len(data) // parts:(i + 1) * len(data) // parts] for i in range(parts)]
+            for i, piece in enumerate(pieces):
+                last = i == len(pieces) - 1
+                flags = 2 | (8 if i else 0) | (0 if last else 16)          # has data, goes on from the part before, goes on in the next
+                crc = zlib.crc32(data if last else piece)
+                body = num(2) + num(flags) + num(len(piece)) + num(4) + num(len(data)) + num(32) + struct.pack("<I", crc) + num(0) + num(0) + num(len(name)) + name
+                small = len(pieces) == 1
+                volumes[0 if small else i] = block(body, piece) + volumes[0] if small else volumes[i] + block(body, piece)
+    names = [str(path)] if parts == 1 else [str(path)[:-4] + f".part{i + 1}.rar" for i in range(parts)]
+    for i, name in enumerate(names):
+        main = num(1) + num(0) + num(0 if parts == 1 else 1 if i == 0 else 3) + (num(i) if i else b"")
+        with open(name, "wb") as f:
+            f.write(b"Rar!\x1a\x07\x01\0" + block(main) + volumes[i] + block(num(5) + num(0) + num(0 if i == parts - 1 else 1)))
+    return names
 
 
 def go(a, *files):
@@ -132,3 +166,20 @@ def test_cancel(launcher, root, tmp_path, monkeypatch):
     with pytest.raises(archive.Cancelled):
         archive.run(None, [path], os.path.join(root, "game"), lambda *a: None, stop)
     assert install.installed(os.path.join(root, "game")) is None and not any(n.startswith(".icehouse") for n in os.listdir(root))
+
+
+@pytest.mark.skipif(not SEVEN, reason="7-Zip is not installed")
+@pytest.mark.parametrize("parts", [1, 3])
+def test_rar(launcher, root, tmp_path, parts):
+    folder(tmp_path / "in" / "game")
+    first = rar(tmp_path / "base.rar", tmp_path / "in", parts)
+    folder(tmp_path / "in2" / "patch", kind="gp", version="01.60")
+    second = rar(tmp_path / "update.rar", tmp_path / "in2")
+    assert archive.find(tmp_path)[:2] == [first[0], second[0]]  # the further parts are not archives of their own
+    s = go(launcher, first[0], second[0])
+    assert s["problem"] is None and s["game"]["ready"] and s["game"]["update"] == "1.60"
+    want = open(tmp_path / "in" / "game" / "eboot.bin", "rb").read()
+    assert any(open(os.path.join(at, "eboot.bin"), "rb").read() == want for at, _, f in os.walk(root) if "eboot.bin" in f)
+    if parts > 1:
+        os.remove(first[1])
+        assert "art 2" in go(launcher, first[0])["problem"]
