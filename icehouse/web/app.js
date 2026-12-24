@@ -94,7 +94,7 @@ function setup() {
       ${act('choose_pkgs', 'Choose PKG folder', 'btn main')}<p class="hint">You need your own copy of the game and about 45 GB of free space. Your PKGs are only read, never changed.</p>`;
   }
   return `<div class="page p-play"><section class="card">${S.problem ? `<div class="notice bad"><span>${esc(S.problem)}</span>${S.pkgs && !S.waiting ? act('install', 'Try again', 'btn s push') : ''}</div>` : ''}
-    <div class="pick">${body}</div>${j ? '' : `<div class="foot"><span class="hint">Already unpacked?</span>${act('choose_game', 'Use a folder I have', 'link')}</div>`}</section>
+    <div class="pick">${body}</div>${j ? '' : `<div class="foot">${act('choose_archive', 'I have a zip, 7z or rar', 'link')}${act('choose_game', 'I have an unpacked game folder', 'link')}</div>`}</section>
     <div class="col">${card('This PC', '', `<div style="padding:0 20px 14px">${pcRows()}${kv('Free space', `${S.pc.free} GB${mark(S.pc.free >= 45 || j || S.game)}`)}</div>`)}
     ${card('Good to know', '', '<p class="pp">The first picture takes about half a minute. The first minutes stutter while shaders compile, then it gets smooth.</p><p class="pp">The game engine is nhl24pc by HajDEO. It comes with ICEHOUSE; newer versions are on the Updates tab.</p>')}</div></div>`;
 }

@@ -9,7 +9,7 @@ import time
 import urllib.error
 import webbrowser
 
-from . import __version__, config, controls, download, engines, home, install, launch, pc, report, roster, saves, update
+from . import __version__, archive, config, controls, download, engines, home, install, launch, pc, report, roster, saves, update
 
 RUNNING = "NHL 24 is running. Close it first."
 BUSY = "Something is still being installed."
@@ -18,6 +18,7 @@ LINKS = {                            # the only pages the launcher opens, in the
     "blueline": "https://github.com/MatusRiedl/nhl-legacy-pc-online-blueline",
     "overtime": "https://github.com/MatusRiedl/nhl19-pc-online-overtime",
     "faceoff": "https://github.com/MatusRiedl/nhl27-pc-faceoff",
+    "kofi": "https://ko-fi.com/iksperial",
     "puckpeak": "https://gg.puckpeak.com",               # leads to the Puck Peak Discord
     "icehouse": "https://discord.gg/CjRw5SpDd2",
 }
@@ -279,17 +280,28 @@ class Api:
 
     @staticmethod
     def _seen(folder):
-        return [(p, os.path.getsize(p)) for p in install.find_pkgs(folder)]
+        return [(p, os.path.getsize(p)) for p in install.find_pkgs(folder) + archive.find(folder)]
 
     def _install(self, folder):
         self._tried = self._seen(folder)
+        self._say("Looking for NHL 24 in your folder", 0, 0)
+        pkgs, packed = install.find_pkgs(folder), archive.find(folder)
+        if not pkgs and not packed:
+            raise install.Problem("No PKG in this folder. It needs the base game and the 1.60 update.")
+        have = None
+        if pkgs:
+            have = install.run(self._engine_exe(), folder, self._game_dir(), self._say, self._cancel, self._set_process)
+        if packed and not (have and have["ready"]):
+            self._unpack(packed)
+
+    def _engine_exe(self):
         exe = engines.main_exe(self._root)
         if not os.path.isfile(exe):
-            self._say("Looking for PKGs in your folder", 0, 0)
-            if not install.find_pkgs(folder):
-                raise install.Problem("No PKG in this folder. It needs the base game and the 1.60 update.")
             self._get_engine()
-        install.run(exe, folder, self._game_dir(), self._say, self._cancel, self._set_process)
+        return exe
+
+    def _unpack(self, archives):
+        archive.run(self._engine_exe(), archives, self._game_dir(), self._say, self._cancel, self._set_process)
 
     def _watch(self):
         """The base game is in but the 1.60 update is not: look in the PKG folder, and go on when a new PKG is complete
@@ -324,6 +336,19 @@ class Api:
         if folder:
             config.update(self._root, pkgs=folder)
             return self.install()
+
+    @_answer
+    def choose_archive(self):
+        """A zip, 7z or rar of the PKGs or of the game folders; the base game and the update may be two archives."""
+        self._free()
+        import webview
+        found = self._window.create_file_dialog(webview.FileDialog.OPEN, allow_multiple=True,
+                                                file_types=("Archives (*.zip;*.7z;*.rar;*.001)",))
+        if found:
+            files = sorted(os.path.abspath(f) for f in found if not archive.LATER.search(f))
+            if not files:
+                raise ValueError("Choose the first part of a split archive.")
+            self._start_job("install", "Looking into your archive", lambda: self._unpack(files))
 
     @_answer
     def install(self):
