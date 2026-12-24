@@ -103,7 +103,7 @@ function play() {
   const e = S.engine, s = e.settings, r = S.last_run, crash = !S.running && r && r.code !== 0, dis = held();
   const items = [['Your game', 'Graphics', !s ? 'Set in the engine itself.' : `${SIZES.some((x) => x[0] === s.size) ? s.size : esc(s.size)}, ${DISPLAY.find((x) => x[0] === s.display)[1].toLowerCase()}, FSR ${s.fsr ? 'on' : 'off'}.`, 'data-go="gfx"'],
     ['', 'Restore a save', S.backups.length ? `${S.backups.length} backups. The newest: ${esc(when(S.backups[0]))}.` : 'No backups yet. Play makes one each time.', 'data-act="restore"'],
-    ['', 'Engine and updates', S.engine_update ? `nhl24pc v${esc(S.newest)} is out.` : 'The game engine and this launcher.', 'data-go="updates"'],
+    ['', 'Engine and updates', S.own_update ? `ICEHOUSE ${esc(S.own_update)} is out.` : S.engine_update ? `nhl24pc v${esc(S.newest)} is out.` : 'The game engine and this launcher.', 'data-go="updates"'],
     ['ICEHOUSE tools', 'Rosters and lines', S.tools.unsaved ? `${S.tools.unsaved} edits are not in the game yet.` : 'Trades, numbers, ratings, X-Factors and every line.', 'data-go="roster"'], ['', 'Real ratings', 'Player ratings from this week\'s real NHL games.', 'data-go="ratings"']];
   const list = S.engines.filter((x) => x.installed || x.id === e.id);
   const notice = S.problem ? `<div class="notice bad"><span>${esc(S.problem)}</span></div>`
@@ -174,7 +174,7 @@ const P = {
     const eng = !S.main_installed ? ['Not installed', act('get_engine', 'Install', 'btn s', dis)]
       : S.engine_update ? [`v${esc(S.newest)} is out${S.main_version ? `, you have v${esc(S.main_version)}` : ''}`, act('get_engine', 'Update', 'btn main', dis)]
       : [`${S.main_version ? `v${esc(S.main_version)}, ` : ''}${S.newest ? 'up to date' : 'could not check'}`, act('check_engine', 'Check again', 'btn s', dis)];
-    return `<div class="page p-updates"><div class="col">${card('Programs', '', set('nhl24pc by HajDEO', eng[0], eng[1]) + set('ICEHOUSE launcher', `Version ${esc(S.version)}, in development`, '') + (S.job ? `<p class="pp">${esc(S.job.text)}${share(S.job) === null ? '' : `, ${share(S.job)}%`}</p>` : S.problem ? `<p class="pp err">${esc(S.problem)}</p>` : '<p class="pp">An update keeps your saves, settings and keys.</p>'))}
+    return `<div class="page p-updates"><div class="col">${card('Programs', '', set('nhl24pc by HajDEO', eng[0], eng[1]) + set('ICEHOUSE launcher', S.own_update ? `${esc(S.own_update)} is out, you have ${esc(S.version)}` : `Version ${esc(S.version)}`, S.own_update ? act('update_launcher', 'Update', 'btn main', dis) : '') + set('Something wrong?', 'A zip with your logs and settings. Your name and folders are taken out.', act('make_report', 'Make a report', 'btn s')) + (S.job ? `<p class="pp">${esc(S.job.text)}${share(S.job) === null ? '' : `, ${share(S.job)}%`}</p>` : S.problem ? `<p class="pp err">${esc(S.problem)}</p>` : '<p class="pp">An update keeps your saves, settings and keys.</p>'))}
       ${card('Credits', '', '<p class="pp">Rosters, lines and ratings by ICEHOUSE. Launcher by Puck Peak. The game engine is nhl24pc by HajDEO, built on shadPS4 (GPL-2.0). ICEHOUSE starts it as a separate program.</p><p class="pp">Not affiliated with EA SPORTS or the NHL. You need your own copy of NHL 24.</p>')}</div>${open() ? '<div></div>' : closed('Roster updates')}</div>`;
   },
 };
@@ -222,11 +222,12 @@ async function call(name, ...args) {
   await refresh(true);
   return r || {};
 }
-const DONE = { backup_now: 'Your saves are backed up', reset_keys: 'The keys are back to the defaults', check_engine: 'Checked', restore: 'The save is back' };
+const DONE = { backup_now: 'Your saves are backed up', reset_keys: 'The keys are back to the defaults', check_engine: 'Checked', restore: 'The save is back', copy_saves: 'The saves are copied' };
 async function doAct(name, value) {
   if (name === 'restore') return restoreBox();
   const r = await (name === 'open' ? call('open', value) : call(name));
   if (!r.error && DONE[name]) say(DONE[name]);
+  if (r.name) say(`${r.name} is in the logs folder. Nothing was sent.`);
 }
 let back = null;
 function box(title, body, buttons) {
@@ -238,8 +239,9 @@ function closeBox() { $('#modal').hidden = true; $('#modal').innerHTML = ''; if 
 function restoreBox() {
   const dis = held();
   box('Restore a save', S.backups.length ? `<p>These saves replace the ones you have now. Yours are backed up first, so you can go back.</p><div class="scroll">${S.backups.map((n) => set(esc(when(n)), '', `<button class="btn s" data-restore="${esc(n)}"${dis ? ' disabled' : ''}>Restore</button>`)).join('')}</div>`
-    : '<p>There are no backups for this engine yet. ICEHOUSE makes one each time you press Play.</p>', '');
+    : '<p>There are no backups for this engine yet. ICEHOUSE makes one each time you press Play.</p>', copyButtons(S.copy_from));
 }
+const copyButtons = (from) => from.map((x) => `<button class="btn" data-copy="${esc(x.id)}"${held() ? ' disabled' : ''}>Copy from ${esc(x.name)}</button>`).join('');
 async function start(yes) {
   const r = await call('play', !!yes);
   if (r.ask) box('Before you play', `<p>${esc(r.ask)}</p>`, '<button class="btn main" data-playyes>Play anyway</button>');
@@ -253,6 +255,7 @@ addEventListener('click', async (e) => {
   if ('close' in d) return closeBox();
   if ('playyes' in d) { closeBox(); return start(true); }
   if (d.restore) { closeBox(); const r = await call('restore', d.restore); if (!r.error) say(DONE.restore); return; }
+  if (d.copy) { closeBox(); const r = await call('copy_saves', d.copy); if (!r.error) say(DONE.copy_saves); return; }
   if (d.key) { waitKey = waitKey === d.key ? null : d.key; return draw(true); }
   if (d.go) { waitKey = null; tab = d.go; return draw(true); }
   if (d.act) return doAct(d.act, d.value);
@@ -267,7 +270,11 @@ addEventListener('change', async (e) => {
   if (t.dataset.dead) return call('set_dead', t.dataset.dead, +v);
   if (t.id !== 'engine') return;
   if (v === '+get') return call('get_engine');
-  if (v !== '+add') return call('pick_engine', v);
+  if (v !== '+add') {
+    const r = await call('pick_engine', v);
+    if (r.copy) box('Copy your saves?', '<p>This engine has no NHL 24 saves yet. You can copy the ones from another engine. Nothing is taken away there. Later you find this under Restore a save.</p>', copyButtons(r.copy));
+    return;
+  }
   await refresh(true);
   box('Add an engine', "<p>Play with another engine you have: ICEHOUSE's own build or a shadPS4 emulator. It stays where it is, and its saves and settings stay its own.</p>", '<button class="btn main" data-add="0">Choose its folder</button><button class="btn" data-add="1">Choose its exe</button>');
 });

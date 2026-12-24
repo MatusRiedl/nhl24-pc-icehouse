@@ -8,9 +8,11 @@ import json
 import os
 import subprocess
 import sys
+import shutil
 import threading
+import zipfile
 
-from . import config
+from . import config, home
 
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 EXE, OODLE = "icehouse-engine.exe", "oo2core_9_win64.dll"
@@ -23,13 +25,46 @@ NO_OODLE = ("NHL 24's roster files are packed with Oodle, a library that ICEHOUS
 
 
 def exe():
-    """The helper: beside the launcher's own files when packed, else what packaging/build_helper.ps1 made."""
+    """The helper: unpacked once from the packed launcher (unpack), else what packaging/build_helper.ps1 made."""
     here = os.environ.get("ICEHOUSE_HELPER")
     if here:
         return here
     if getattr(sys, "frozen", False):
-        return os.path.join(sys._MEIPASS, "helper", EXE)
+        return os.path.join(_packed_folder(), EXE)
     return os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "helper", "out", EXE)
+
+
+def _packed():
+    return os.path.join(sys._MEIPASS, "helper.zip")
+
+
+def _packed_folder():
+    """roster-tools\\program-<which>, beside the launcher: a new launcher with another helper gets a new folder."""
+    try:
+        with open(_packed() + ".sha256", encoding="ascii") as f:
+            which = f.read(12)
+    except OSError:
+        which = "none"
+    return os.path.join(home(), "roster-tools", "program-" + which)
+
+
+def there():
+    return os.path.isfile(exe()) or bool(getattr(sys, "frozen", False)) and os.path.isfile(_packed())
+
+
+def unpack():
+    """The packed launcher holds the helper as one zip. It is unpacked on first use; older ones go."""
+    if os.path.isfile(exe()) or not there():
+        return
+    target = _packed_folder()
+    shutil.rmtree(target + ".new", ignore_errors=True)
+    with zipfile.ZipFile(_packed()) as z:
+        z.extractall(target + ".new")
+    shutil.rmtree(target, ignore_errors=True)
+    os.replace(target + ".new", target)
+    for old in glob.glob(os.path.join(glob.escape(os.path.dirname(target)), "program-*")):
+        if os.path.normcase(old) != os.path.normcase(target):
+            shutil.rmtree(old, ignore_errors=True)
 
 
 def _is_x64_dll(path):
@@ -90,19 +125,20 @@ class Tools:
             with self._lock:
                 self._changing -= 1
 
-    def start(self, home, command=None):
+    def start(self, folder, command=None):
         """Start the helper for the folder that holds `game`. Does nothing when it runs."""
         with self._lock:
             if self.alive():
                 return
             oodle = None
             if command is None:
+                unpack()
                 if not os.path.isfile(exe()):
                     raise ValueError(NO_EXE)
                 oodle = find_oodle(self.root)
                 if not oodle:
                     raise ValueError(NO_OODLE)
-                command = [exe(), "--home", home, "--data", os.path.join(self.root, "roster-tools"), "--oodle", oodle]
+                command = [exe(), "--home", folder, "--data", os.path.join(self.root, "roster-tools"), "--oodle", oodle]
             self.state, self.text, self.writing, self._slices, self._log = "starting", "Starting ICEHOUSE's tools", False, {}, []
             self._waiting = {}
             logs = os.path.join(self.root, "logs")

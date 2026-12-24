@@ -7,7 +7,7 @@ import os
 import threading
 import urllib.error
 
-from . import __version__, config, controls, download, engines, home, install, launch, pc, roster, saves
+from . import __version__, config, controls, download, engines, home, install, launch, pc, report, roster, saves, update
 
 RUNNING = "NHL 24 is running. Close it first."
 BUSY = "Something is still being installed."
@@ -62,6 +62,8 @@ class Api:
         self._cancel = threading.Event()
         self._process = None             # nhl24pc unpacking a PKG
         self._problem = None             # why the last job stopped
+        self._own = None                 # our own newest release
+        self._asked = False              # the page has drawn
         self._newest = None              # nhl24pc's newest release
         self._pc = {}
         self._closed = threading.Event()
@@ -88,10 +90,24 @@ class Api:
 
     def _look(self):
         self._pc = pc.read()
+        update.tidy(self._root)
         try:
-            self._newest = download.latest()
+            self._check()
         except Exception:                # offline: Play never waits for this
             pass
+
+    def _check(self):
+        self._own = download.ours()
+        self._newest = download.latest()
+
+    def _idle(self):
+        """Nothing would be lost if the launcher started again now."""
+        return not (self._running() or self._job or self._tools.busy() or self._tools.unsaved())
+
+    def _leave(self):
+        self._closed.set()
+        if self._window:
+            self._window.destroy()
 
     def _game_dir(self):
         return config.load(self._root).get("game") or os.path.join(self._root, "game")
@@ -113,6 +129,7 @@ class Api:
 
     # ---- the page's picture of everything
     def state(self):
+        self._asked = True
         prefs = config.load(self._root)
         engine = engines.chosen(self._root)
         user = engines.user_dir(engine)
@@ -132,12 +149,26 @@ class Api:
             "engines": engines.listing(self._root), "main_installed": main["installed"], "main_version": main["version"],
             "newest": newest and newest["version"],
             "engine_update": bool(newest and main["installed"] and main["version"] != newest["version"]),
+            "own_update": self._own_update(), "copy_from": self._copy_from(engine),
             "job": self._job, "problem": self._problem,
             "running": mine or self._game.other(), "mine": mine, "elapsed": self._game.elapsed(),
             "last_run": prefs.get("last_run"), "played": prefs.get("played") or 0,
             "backup": bool(prefs["backup"]), "hide": bool(prefs["hide"]), "stable": bool(prefs["stable"]),
             "backups": backups,
             "tools": self._tools_state(have), "pc": {**self._pc, "free": pc.free_gb(game)}}
+
+    def _own_update(self):
+        """The version of a newer launcher; only the packed one can update itself."""
+        new = self._own and self._own["version"]
+        return new if new and update.packed() and update.number(new) > update.number(__version__) else None
+
+    def _copy_from(self, engine):
+        """The other engines that have NHL 24 saves."""
+        if not engine["installed"]:
+            return []
+        return [{"id": e["id"], "name": e["name"]} for e in engines.listing(self._root)
+                if e["id"] != engine["id"] and e["installed"] and saves.folders(engines.user_dir(e))
+                and engines.user_dir(e) != engines.user_dir(engine)]
 
     # ---- jobs: one at a time, on a thread
     def _start_job(self, kind, text, work):
@@ -267,7 +298,28 @@ class Api:
 
     @_answer
     def check_engine(self):
-        self._newest = download.latest()
+        self._check()
+
+    @_answer
+    def update_launcher(self):
+        info = self._own
+        if not self._own_update():
+            raise ValueError("This is the newest ICEHOUSE.")
+        n = self._tools.unsaved()
+        if n:
+            raise ValueError(f"You have {_edits(n)} not in the game yet. Save or drop them first.")
+
+        def work():
+            text = f"Downloading ICEHOUSE {info['version']}"
+            path = download.fetch(os.path.join(self._root, "engines", ".downloads"), info,
+                                  lambda done, total: self._say(text, done, total), self._cancel)
+            self._say(f"Starting ICEHOUSE {info['version']}", 0, 0)
+            new = update.unpack(path, os.path.dirname(update.me()))
+            os.remove(path)
+            self._stop_tools()
+            update.swap(update.me(), new)
+            self._leave()
+        self._start_job("launcher", "Getting the new ICEHOUSE", work)
 
     @_answer
     def add_engine(self, exe=False):
@@ -282,6 +334,21 @@ class Api:
         if engine not in [e["id"] for e in engines.listing(self._root)]:
             raise ValueError("That engine is not on the list.")
         config.update(self._root, engine=engine)
+        now = engines.chosen(self._root)
+        others = self._copy_from(now)
+        if others and not saves.folders(engines.user_dir(now)):
+            return {"copy": others}
+
+    @_answer
+    def copy_saves(self, engine):
+        """Another engine's saves into the chosen one."""
+        with self._lock:
+            self._free()
+            now = engines.chosen(self._root)
+            source = next((e for e in engines.listing(self._root) if e["id"] == engine and e["id"] != now["id"]), None)
+            if not source or not now["installed"]:
+                raise ValueError("That engine is not on the list.")
+            saves.copy(self._root, source, engines.user_dir(source), now, engines.user_dir(now))
 
     @_answer
     def forget_engine(self):
@@ -333,7 +400,7 @@ class Api:
         need = None
         if not self._tools.alive():
             need = ("game" if not have or not have["ready"] else "name" if os.path.basename(self._game_dir()).lower() != "game"
-                    else "exe" if not os.path.isfile(roster.exe()) else None if roster.find_oodle(self._root) else "oodle")
+                    else "exe" if not roster.there() else None if roster.find_oodle(self._root) else "oodle")
         return {"state": self._tools.state, "text": self._tools.text, "need": need, "busy": self._tools.busy(),
                 "unsaved": self._tools.unsaved()}
 
@@ -429,6 +496,23 @@ class Api:
             self._free()
             engine = engines.chosen(self._root)
             saves.restore(self._root, engine, engines.user_dir(engine), name)
+
+    @_answer
+    def make_report(self):
+        state, engine = self.state(), engines.chosen(self._root)
+        facts = {k: state[k] for k in ("version", "game", "pc", "last_run", "problem", "stable", "main_version")}
+        facts["engine"] = {k: state["engine"][k] for k in ("kind", "version", "settings", "shared", "installed")}
+        facts["roster tools"] = {**state["tools"], "build": roster.known_build()}
+        logs, user = os.path.join(self._root, "logs"), engines.user_dir(engine)
+        files = {name: os.path.join(logs, name) for name in (launch.LOG, launch.LOG_PREVIOUS, "roster-tools.log")}
+        if not state["engine"]["shared"]:          # the shared folder's log may be from another game
+            files["engine.log"] = os.path.join(user, "log", "shad_log.txt")
+        path = report.make(self._root, facts, files, {"game folder": self._game_dir(), "ICEHOUSE folder": self._root,
+                                                      "engine folder": os.path.dirname(engine["exe"]),
+                                                      "PKG folder": config.load(self._root).get("pkgs")})
+        if self._window:
+            os.startfile(logs)
+        return {"name": os.path.basename(path)}
 
     @_answer
     def open(self, what):

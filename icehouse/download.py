@@ -10,7 +10,9 @@ import urllib.request
 from . import __version__
 
 RELEASES = "https://api.github.com/repos/HajDEO/nhl24pc/releases/latest"
-ASSET = re.compile(r"NHL24-PC-v[\d.]+\.zip")
+OURS = "https://api.github.com/repos/MatusRiedl/nhl24-pc-icehouse/releases/latest"
+ASSET = re.compile(r"NHL24-PC-v([\d.]+\d)(-icehouse)?\.zip")        # -icehouse: the same source, built by us
+LAUNCHER = re.compile(r"ICEHOUSE-v([\d.]+\d)\.zip")
 MAX_BYTES = 1024 ** 3
 TIMEOUT = 20
 BLOCKED = ("Your antivirus blocked {}, so nothing was installed. The name of what it found is in its history "
@@ -28,19 +30,37 @@ def _open(url, start=0, accept="application/octet-stream"):
     return urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=TIMEOUT)
 
 
-def release(data):
+def release(data, asset=ASSET):
     """GitHub's answer -> {version, name, url, size, sha256}. ValueError when it has no Windows zip with a checksum."""
     for a in data.get("assets") or []:
-        digest = a.get("digest") or ""
-        if ASSET.fullmatch(a.get("name") or "") and re.fullmatch(r"sha256:[0-9a-fA-F]{64}", digest):
-            return {"version": str(data.get("tag_name") or "").lstrip("v"), "name": a["name"],
+        digest, name = a.get("digest") or "", asset.fullmatch(a.get("name") or "")
+        if name and re.fullmatch(r"sha256:[0-9a-fA-F]{64}", digest):
+            return {"version": name[1], "name": a["name"],
                     "url": a["browser_download_url"], "size": int(a.get("size") or 0), "sha256": digest[7:].lower()}
     raise ValueError("The newest nhl24pc release has no Windows zip with a checksum.")
 
 
+def _answer(url):
+    with _open(url, accept="application/vnd.github+json") as r:
+        return json.loads(r.read(2 * 1024 * 1024).decode("utf-8"))
+
+
+def ours(asset=LAUNCHER):
+    """Our own newest release; None when there is none (or no such file in it)."""
+    try:
+        return release(_answer(os.environ.get("ICEHOUSE_OWN_RELEASES") or OURS), asset)
+    except urllib.error.HTTPError as e:
+        if e.code != 404:
+            raise
+    except ValueError:
+        pass
+    return None
+
+
 def latest():
-    with _open(os.environ.get("ICEHOUSE_RELEASES") or RELEASES, accept="application/vnd.github+json") as r:
-        return release(json.loads(r.read(2 * 1024 * 1024).decode("utf-8")))
+    """The game engine: our build of HajDEO's source when our release has one (antivirus programs flag the launcher.exe in
+    HajDEO's zip, which ours leaves out), else HajDEO's own."""
+    return ours(ASSET) or release(_answer(os.environ.get("ICEHOUSE_RELEASES") or RELEASES))
 
 
 def sha256(path):

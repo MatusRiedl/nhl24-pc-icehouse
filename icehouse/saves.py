@@ -31,6 +31,23 @@ def listing(root, engine):
                   reverse=True)
 
 
+def _players(user):
+    return sorted({p.split(os.sep)[-3] for p in map(os.path.normpath, folders(user))})
+
+
+def copy(root, source, source_user, engine, user):
+    """The NHL 24 saves of one engine into another. What that one has is backed up first. Each engine names its players by
+    number: when both have one player and the numbers differ, the saves go to the player that is there."""
+    name = backup(root, source, source_user)
+    if not name:
+        raise ValueError("That engine has no NHL 24 saves.")
+    mine, homes = _players(source_user), os.path.join(user, "home")
+    theirs = [n for n in (os.listdir(homes) if os.path.isdir(homes) else []) if n.isdigit()]
+    rename = {mine[0]: theirs[0]} if len(mine) == len(theirs) == 1 else {}
+    os.makedirs(user, exist_ok=True)
+    _put(root, engine, user, os.path.join(_dir(root, source), name), "before copy", rename)
+
+
 def backup(root, engine, user, tag=""):
     """Zip the saves; returns the zip's name, or None when there are none yet."""
     files = [os.path.join(at, f) for d in folders(user) for at, _, names in os.walk(d) for f in names]
@@ -52,7 +69,10 @@ def restore(root, engine, user, name):
     """Put a backup back. The saves of now are backed up first; they are moved aside until the old ones are in place."""
     if name not in listing(root, engine):
         raise ValueError("That backup is not there any more.")
-    path = os.path.join(_dir(root, engine), name)
+    _put(root, engine, user, os.path.join(_dir(root, engine), name), "before restore", {})
+
+
+def _put(root, engine, user, path, tag, rename):
     new = os.path.join(user, ".icehouse-restore")
     shutil.rmtree(new, ignore_errors=True)
     try:
@@ -60,9 +80,10 @@ def restore(root, engine, user, name):
             if z.testzip():
                 raise ValueError("That backup is damaged.")
             z.extractall(new)
-        backup(root, engine, user, "before restore")
+        backup(root, engine, user, tag)
         for d in folders(new):
-            target = os.path.join(user, os.path.relpath(d, new))
+            parts = os.path.relpath(d, new).split(os.sep)      # home, player, savedata, title ID
+            target = os.path.join(user, parts[0], rename.get(parts[1], parts[1]), *parts[2:])
             aside = d + ".now"                               # in our own folder, never beside the player's
             os.makedirs(os.path.dirname(target), exist_ok=True)
             had = os.path.isdir(target)

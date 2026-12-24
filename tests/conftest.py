@@ -54,6 +54,7 @@ def server(engine_zip, monkeypatch, tmp_path):
         {"name": engine_zip.name, "browser_download_url": base + engine_zip.name, "size": len(data),
          "digest": "sha256:" + hashlib.sha256(data).hexdigest()}]}))
     monkeypatch.setenv("ICEHOUSE_RELEASES", base + "latest.json")
+    monkeypatch.setenv("ICEHOUSE_OWN_RELEASES", base + "own.json")          # not there, as before our first release
     yield folder
     s.shutdown()
 

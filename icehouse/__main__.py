@@ -1,8 +1,9 @@
 """Open the ICEHOUSE window."""
 import os
 import sys
+import time
 
-from . import __version__, home
+from . import __version__, guard, home, update
 from .api import Api
 
 WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
@@ -28,8 +29,16 @@ def only_one(folder):
     k32 = ctypes.WinDLL("kernel32", use_last_error=True)
     k32.CreateMutexW.restype = ctypes.c_void_p
     name = hashlib.sha256(os.path.normcase(os.path.realpath(folder)).encode("utf-8", "replace")).hexdigest()[:24]
-    k32.CreateMutexW(None, False, ctypes.c_wchar_p("Local\\ICEHOUSE-" + name))
-    return ctypes.get_last_error() != 183                      # ERROR_ALREADY_EXISTS
+    k32.CloseHandle.argtypes = (ctypes.c_void_p,)
+    end = time.monotonic() + (30 if os.environ.pop(update.AGAIN, None) else 0)     # the launcher that started us is closing
+    while True:
+        handle = k32.CreateMutexW(None, False, ctypes.c_wchar_p("Local\\ICEHOUSE-" + name))
+        if ctypes.get_last_error() != 183:                     # ERROR_ALREADY_EXISTS
+            return True
+        k32.CloseHandle(handle)
+        if time.monotonic() >= end:
+            return False
+        time.sleep(0.3)
 
 
 def webview2_installed():
@@ -95,6 +104,7 @@ def main():
         message(f"ICEHOUSE needs Microsoft's WebView2 Runtime, which this PC does not have.\n\nInstall it from {WEBVIEW2} "
                 "and start ICEHOUSE again.")
         return 1
+    again = guard.prepare()
     import webview
 
     api = Api(folder)
@@ -105,6 +115,7 @@ def main():
     window.events.shown += lambda: dark_title_bar(window)
     window.events.closing += api._may_close
     api._startup()
+    guard.Guard(api, again, message).start()
     webview.start(debug=bool(os.environ.get("ICEHOUSE_DEBUG")), private_mode=True)
     api._finish()
     return 0
