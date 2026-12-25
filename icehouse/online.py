@@ -1,4 +1,4 @@
-"""Online play: our own engine (engines\\icehouse-online\\nhl24_new.exe, the 0.9.3a online build) with its own user folder.
+"""Online play, by B5nny: the engine in our exe a second time, as engines\\icehouse-online\\nhl24_new.exe, with its own user folder.
 The launcher writes the three small files it needs; no password, token or key is ever written."""
 import functools
 import json
@@ -13,7 +13,7 @@ from . import config, download, engines
 FOLDER = "icehouse-online"
 EXE = "nhl24_new.exe"
 KIT = ("server.json", "nhl24-online.xml", "config.default.json")     # the server, the game patches, the settings to start with
-PACKED = "icehouse-online.zip"      # in our own exe (packaging/zip_online.py): program files only, never a user folder
+PACKED = "icehouse-online.zip"      # in our own exe (packaging/zip_online.py): the KIT files. config.default.json may be missing
 SERVER = {"server": "", "blaze_port": 10041, "web_port": 10080, "p2p_port": 3658}      # the address is never in the source, see _kit
 NAME = re.compile(r"^[A-Za-z0-9_]{3,16}$")
 ADDRESS = re.compile(r"^\d{1,3}(\.\d{1,3}){3}$")
@@ -49,7 +49,7 @@ def _user(root):
 @functools.lru_cache(maxsize=8)
 def _from_pack(path, name):
     with zipfile.ZipFile(path) as z:
-        return z.read(name).decode("utf-8-sig")
+        return z.read(name).decode("utf-8-sig") if name in z.namelist() else None
 
 
 def _kit(root, name):
@@ -75,39 +75,53 @@ def packed():
     return path if getattr(sys, "_MEIPASS", None) and os.path.isfile(path) else None
 
 
-def install(root, path=None):
-    """The online engine from inside our exe. It is put in when it is missing, and replaced only when the one there came from an
-    earlier launcher: an engine that the player put there stays. Nothing in its user folder is touched."""
-    path = path or packed()
+def available(root):
+    """The engine is there, or this launcher can put it there: it needs both the engine and the online game patches."""
+    return os.path.isfile(exe(root)) or bool(download.packed_engine() and _kit(root, "nhl24-online.xml"))
+
+
+def install(root, packed_engine=None):
+    """Our engine once more, for online play. It is put in when it is missing, and replaced only when the one there came from an
+    earlier launcher: an engine that the player put there stays. Its user folder keeps what it has."""
+    path, version = packed_engine or download.packed_engine() or (None, None)
     if not path:
         return
-    folder, mine = os.path.dirname(exe(root)), config.load(root).get("online_engine")
-    with zipfile.ZipFile(path) as z:
-        names = z.namelist()
-        if EXE not in names or any(re.search(r"[\\/:]|^\.\.?$", n) for n in names):
-            raise ValueError("The online engine in this launcher is damaged.")
-        new = z.read(EXE + ".sha256").decode("ascii").strip()
-        if os.path.isfile(exe(root)) and (mine is None or mine == new or download.sha256(exe(root)) != mine):
-            return
-        part = folder + ".new"
+    prefs, there, folder = config.load(root), os.path.isfile(exe(root)), os.path.dirname(exe(root))
+    if there and (prefs.get("online_version") in (None, version) or download.sha256(exe(root)) != prefs.get("online_engine")):
+        return
+    part = folder + ".new"
+    shutil.rmtree(part, ignore_errors=True)
+    try:
+        with zipfile.ZipFile(path) as z:
+            files = [(info, EXE if rel.lower() == "nhl24.exe" else rel) for info, rel in engines.members(z)
+                     if not rel.lower().startswith("user/patches/")]                        # prepare() writes the online ones
+            for info, rel in files:
+                target = os.path.join(part, *rel.split("/"))
+                os.makedirs(os.path.dirname(target), exist_ok=True)
+                with z.open(info) as src, open(target, "wb") as dst:
+                    shutil.copyfileobj(src, dst, 1024 * 1024)
+        new = download.sha256(os.path.join(part, EXE))
+        for _, rel in sorted(files, key=lambda f: f[1] == EXE):                 # the exe last: until then the old one counts
+            target = os.path.join(folder, *rel.split("/"))
+            if rel.lower().startswith("user/") and os.path.exists(target):
+                continue
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            os.replace(os.path.join(part, *rel.split("/")), target)
+            if rel == "user/config.json":
+                first = _kit(root, "config.default.json")
+                if first:
+                    config.write_text(target, first)
+                for name, value in config.FIRST:
+                    config.write_engine(target, name, value)
+    finally:
         shutil.rmtree(part, ignore_errors=True)
-        try:
-            z.extractall(part)
-            if download.sha256(os.path.join(part, EXE)) != new:
-                raise ValueError("The online engine in this launcher is damaged.")
-            os.makedirs(folder, exist_ok=True)
-            for name in sorted(names, key=lambda n: n == EXE):             # the exe last: until then the old one counts
-                if name not in KIT and not name.endswith(".sha256"):
-                    os.replace(os.path.join(part, name), os.path.join(folder, name))
-        finally:
-            shutil.rmtree(part, ignore_errors=True)
-    config.update(root, online_engine=new)
+    config.update(root, online_engine=new, online_version=version)
 
 
 def status(root):
     """The name also comes from a set-up made earlier with Play Online.bat, so nobody is asked twice."""
     name = config.load(root).get("online_name") or _read(_user(root), "icehouse_online.json").get("username")
-    return {"installed": os.path.isfile(exe(root)) or bool(packed()), "name": name if isinstance(name, str) and NAME.match(name) else "",
+    return {"installed": available(root), "name": name if isinstance(name, str) and NAME.match(name) else "",
             "server": str(_server(root)["server"])}
 
 

@@ -51,9 +51,9 @@ More in [QUICKSTART](QUICKSTART.md).
 - 🧪 DLSS 5 on NVIDIA RTX cards, experimental, with our file or your own
 - ⌨️ Every key, and the dead zone of both sticks
 
-**Multiplayer (early test, this branch only)**
+**Multiplayer (early test, made by B5nny)**
 - 🌐 Save a player name once, see the server, press **Play online**. The launcher writes the files that the online engine needs
-- 🧱 Online play has its own engine, saves and settings. Your own engine and saves stay as they are
+- 🧱 Online play has its own copy of the engine, with its own saves and settings. Your own engine and saves stay as they are
 - 🔁 A warning when your game has roster edits: online play is only tested with the game's own roster
 
 ## ⚠️ Known issues
@@ -64,7 +64,7 @@ More in [QUICKSTART](QUICKSTART.md).
 - **A custom roster made in the game hides roster edits.** ICEHOUSE tells you and can set it aside, after a backup.
 - **DLSS 5 redraws the finished picture**, menus and score too, and is heavy on the graphics card. Its file (263 MB) is downloaded when you first switch it on. It was tried on an RTX 5080 only.
 - **DLSS and frame generation need our build of the engine**, which comes with ICEHOUSE. NVIDIA's files (36 MB) are downloaded from Puck Peak's server when you first switch one on, or you choose your own on the Graphics tab. Frame generation also needs hardware-accelerated GPU scheduling in Windows and turns VSync off.
-- **Multiplayer is an early test.** The online engine, its game patches and the server address are not in this repository or in the released exe. Without them the Multiplayer tab says "Not installed".
+- **Multiplayer is an early test.** So far it was only tried with two copies of the game on one PC. The online game patches and the server address are not in this repository; a build without them says "Not installed" on the Multiplayer tab.
 - This is a first version, tried on one PC.
 - ICEHOUSE's build and shadPS4 can be added, but NHL 24 has not been tried with them from this launcher.
 - The European version (CUSA37934) is untested.
@@ -81,27 +81,19 @@ powershell -ExecutionPolicy Bypass -File packaging\build_helper.ps1
 powershell -ExecutionPolicy Bypass -File packaging\build.ps1
 ```
 
-To pack online play in too, run this before `build.ps1`. The kit folder holds `server.json`, `nhl24-online.xml` and `config.default.json`:
+To pack online play in too, run this before `build.ps1`. The kit folder holds `nhl24-online.xml`, `server.json` and, if you like, `config.default.json`:
 
 ```powershell
-python packaging\zip_online.py <online engine folder> <its licence file> <kit folder> build\icehouse-online.zip
+python packaging\zip_online.py <kit folder> build\icehouse-online.zip
 ```
 
 `build.ps1` runs the tests and makes `dist\NHL 24 Icehouse.exe`. Our changes to the game engine are in [engine](engine/README.md). To run from source: `python -m icehouse`. Its files then go to `run\`.
-
-### Try online play in a launcher you already have
-
-1. Close the game and the launcher, and rename your `NHL-24-Icehouse.exe` so you can go back.
-2. Put your own build, with online play packed in, in its place. It adds `engines\icehouse-online`, with its own saves and settings. Your own engine isn't touched.
-3. Put back the game's roster on the **Roster** tab. A game with other mods needs a clean copy: put the launcher in an empty folder and choose your PKG folder.
-4. On **Multiplayer**, save a player name and press **Play online**.
-
-A build with online play packed in doesn't offer launcher updates, because the released launcher has no online play. To go back, put the old exe back.
 
 ## 🙏 Credits
 
 - **ICEHOUSE**: rosters, lines and ratings
 - **Puck Peak**: the launcher
+- **[B5nny](https://github.com/B5nny)**: multiplayer
 - **[HajDEO](https://github.com/HajDEO/nhl24pc)**: nhl24pc, the game engine, built on **[shadPS4](https://github.com/shadps4-emu/shadPS4)**
 
 Other games: [NHL Legacy](https://github.com/MatusRiedl/nhl-legacy-pc-online-blueline) · [NHL 19](https://github.com/MatusRiedl/nhl19-pc-online-overtime) · [NHL 27](https://github.com/MatusRiedl/nhl27-pc-faceoff)

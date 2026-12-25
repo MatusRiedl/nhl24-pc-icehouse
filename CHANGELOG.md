@@ -2,12 +2,11 @@
 
 What changed in each version, for players.
 
-## Not released yet
+## 0.1.1 (not released yet)
 
-- Multiplayer, an early test: save a player name once, see the server, press Play online. It uses its own engine with its own saves and settings.
+- Multiplayer, an early test made by B5nny: save a player name once, see the server, press Play online. It has its own copy of the engine, with its own saves and settings, so your normal game stays as it is.
 - A warning before online play when your game has roster edits.
 - A report no longer holds your online sign-in, and its logs cover a whole match.
-- A build with online play packed in does not offer the released launcher as an update.
 
 ## 0.1.0
 

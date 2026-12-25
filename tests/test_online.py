@@ -3,11 +3,12 @@ import os
 import shutil
 import subprocess
 import sys
+import zipfile
 
 import pytest
 
 from conftest import wait
-from icehouse import config, engines, launch, online
+from icehouse import config, download, engines, launch, online
 
 PATCH = "<Patch><!-- test --></Patch>"
 
@@ -93,47 +94,54 @@ def test_without_the_patch_file_it_says_so(ready, root, fake_exe):
 
 
 @pytest.fixture
-def pack(tmp_path, fake_exe):
-    """A packed engine made by packaging/zip_online.py from a folder that also holds a user folder."""
-    def make(name, extra=b""):
-        folder = tmp_path / name
-        (folder / "user" / "home" / "1000").mkdir(parents=True)
-        (folder / "user" / "home" / "1000" / "secret").write_text("x")
-        (folder / online.EXE).write_bytes(fake_exe.read_bytes() + extra)
-        for dll in ("msvcp140", "msvcp140_atomic_wait", "vcruntime140", "vcruntime140_1"):
-            (folder / f"{dll}.dll").write_bytes(b"dll")
-        (tmp_path / "LICENSE").write_text("GPL")
-        config.write_json(str(tmp_path / "server.json"), {"server": "192.0.2.9"})
-        config.write_json(str(tmp_path / "config.default.json"), {})
-        (tmp_path / "nhl24-online.xml").write_text(PATCH)
-        out, script = str(tmp_path / f"{name}.zip"), os.path.join(os.path.dirname(os.path.dirname(__file__)), "packaging", "zip_online.py")
-        subprocess.run([sys.executable, script, str(folder), str(tmp_path / "LICENSE"), str(tmp_path), out], check=True, capture_output=True)
-        return out
-    return make
+def kit(tmp_path, monkeypatch):
+    """The packed kit, made by packaging/zip_online.py."""
+    folder, out = tmp_path / "kit", str(tmp_path / "icehouse-online.zip")
+    folder.mkdir()
+    config.write_json(str(folder / "server.json"), {"server": "192.0.2.9"})
+    (folder / "nhl24-online.xml").write_text(PATCH)
+    (folder / "secret").write_text("x")
+    script = os.path.join(os.path.dirname(os.path.dirname(__file__)), "packaging", "zip_online.py")
+    subprocess.run([sys.executable, script, str(folder), out], check=True, capture_output=True)
+    assert sorted(zipfile.ZipFile(out).namelist()) == ["nhl24-online.xml", "server.json"]
+    monkeypatch.setattr(online, "packed", lambda: out)
+    return out
 
 
-def test_the_packed_engine_goes_in_and_is_updated(ready, root, pack, monkeypatch):
-    one, two = pack("one"), pack("two", b"2")
-    monkeypatch.setattr(online, "packed", lambda: one)
+def test_our_engine_goes_in_a_second_time_and_is_updated(ready, root, kit, engine_zip, fake_exe, tmp_path, monkeypatch):
+    monkeypatch.setattr(download, "packed_engine", lambda: (str(engine_zip), "0.9.5.3"))
     ready.online_name("B5nny")
     assert ready.state()["online"]["server"] == "192.0.2.9"                    # no online folder beside the launcher
     assert ready.state()["online"]["installed"] and not os.path.exists(online.exe(root))
+    main = config.read_json(os.path.join(engines.main_folder(root), "user", "config.json"))
     assert ready.play_online() == {}
     folder = os.path.dirname(online.exe(root))
-    assert not os.path.exists(os.path.join(folder, "server.json"))
     assert open(os.path.join(folder, "user", "patches", "nhl24.xml")).read() == PATCH
-    assert not os.path.exists(os.path.join(folder, "user", "home")) and not os.path.exists(folder + ".new")
+    assert not os.path.exists(os.path.join(folder, "nhl24.exe")) and not os.path.exists(folder + ".new")
+    assert config.read_json(os.path.join(engines.main_folder(root), "user", "config.json")) == main     # normal play stays as it was
     wait(lambda: ready.state()["last_run"])
-    size = os.path.getsize(online.exe(root))
-    online.install(root, two)
+    size, two = os.path.getsize(online.exe(root)), str(tmp_path / "two.zip")
+    with zipfile.ZipFile(two, "w") as z:
+        z.writestr("x/nhl24.exe", fake_exe.read_bytes() + b"2")
+        z.writestr("x/user/config.json", "{}")
+    before = open(os.path.join(folder, "user", "config.json")).read()
+    online.install(root, (two, "0.9.5.4"))
     assert os.path.getsize(online.exe(root)) == size + 1
+    assert open(os.path.join(folder, "user", "config.json")).read() == before
     assert config.read_json(os.path.join(folder, "user", "icehouse_online.json"))["username"] == "B5nny"
 
 
-def test_an_engine_of_the_players_is_never_replaced(root, fake_exe, pack):
+def test_an_engine_of_the_players_is_never_replaced(root, fake_exe, engine_zip):
     put_engine(root, fake_exe)
-    online.install(root, pack("other", b"x"))
-    assert os.path.getsize(online.exe(root)) == os.path.getsize(fake_exe)
+    with open(online.exe(root), "ab") as f:
+        f.write(b"mine")
+    online.install(root, (str(engine_zip), "0.9.5.3"))
+    assert os.path.getsize(online.exe(root)) == os.path.getsize(fake_exe) + 4
+
+
+def test_a_launcher_without_the_kit_has_no_online_play(ready, root, engine_zip, monkeypatch):
+    monkeypatch.setattr(download, "packed_engine", lambda: (str(engine_zip), "0.9.5.3"))
+    assert ready.state()["online"]["installed"] is False
 
 
 def test_roster_edits_are_asked_about(ready, root, fake_exe, monkeypatch):
@@ -168,10 +176,8 @@ def test_a_report_holds_no_sign_in():
     assert "name Tester_1" in text
 
 
-def test_a_build_with_online_play_never_offers_the_released_launcher(ready, monkeypatch):
+def test_a_launcher_with_online_play_is_updated_too(ready, kit, monkeypatch):
     from icehouse import update
     monkeypatch.setattr(update, "packed", lambda: True)
     ready._own = {"version": "9.9.9"}
     assert ready._own_update() == "9.9.9"
-    monkeypatch.setattr(online, "packed", lambda: "icehouse-online.zip")
-    assert ready._own_update() is None and "newest" in ready.update_launcher()["error"]

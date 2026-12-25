@@ -226,10 +226,7 @@ class Api:
         return list(out.values())
 
     def _own_update(self):
-        """The version of a newer launcher; only the packed one can update itself. A test build with online play packed in never
-        does: the released launcher has no online play yet, so the update would take it away."""
-        if online.packed():
-            return None
+        """The version of a newer launcher; only the packed one can update itself."""
         new = self._own and self._own["version"]
         return new if new and update.packed() and update.number(new) > update.number(__version__) else None
 

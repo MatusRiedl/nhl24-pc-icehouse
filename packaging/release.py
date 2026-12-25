@@ -42,7 +42,7 @@ if any(not r["draft"] for r in mine) or len(mine) > 1:
 if sys.argv[1] == "draft":
     exe, text = sys.argv[2:4]
     commit = git("rev-parse", "HEAD")
-    if git("status", "--porcelain") or git("rev-parse", "origin/main") != commit:
+    if git("status", "--porcelain") or git("rev-parse", "@{upstream}") != commit:
         sys.exit("Commit and push first.")
     with open(text, encoding="utf-8") as f:
         info = {"tag_name": TAG, "target_commitish": commit, "name": f"ICEHOUSE {__version__}", "body": f.read(), "draft": True, "prerelease": False}

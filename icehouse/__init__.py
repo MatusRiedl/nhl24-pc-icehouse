@@ -2,7 +2,7 @@
 import os
 import sys
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 TITLE_IDS = {"CUSA37933": "US", "CUSA37934": "EU"}
 WANTED = (1, 60)                    # the game version that rosters and lines are made for
 

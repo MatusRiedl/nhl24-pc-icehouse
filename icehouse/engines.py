@@ -132,7 +132,7 @@ def exe_names(root):
 
 
 # ---- installing nhl24pc --------------------------------------------------------------------------------------------
-def _members(z):
+def members(z):
     """The files of the zip, relative to the folder that holds nhl24.exe. Refuses paths that leave it."""
     infos = [i for i in z.infolist() if not i.is_dir()]
     names = [i.filename.replace("\\", "/") for i in infos]
@@ -160,14 +160,14 @@ def install(root, zip_path, version):
     shutil.rmtree(new, ignore_errors=True)
     try:
         with zipfile.ZipFile(zip_path) as z:
-            members = _members(z)
-            for info, rel in members:
+            files = members(z)
+            for info, rel in files:
                 path = os.path.join(new, *rel.split("/"))
                 os.makedirs(os.path.dirname(path), exist_ok=True)
                 with z.open(info) as src, open(path, "wb") as dst:
                     shutil.copyfileobj(src, dst, 1024 * 1024)
         # nhl24.exe last: while it is missing or old, the version on record stays the old one
-        for _, rel in sorted(members, key=lambda m: m[1].lower() == "nhl24.exe"):
+        for _, rel in sorted(files, key=lambda m: m[1].lower() == "nhl24.exe"):
             parts = rel.split("/")
             path = os.path.join(target, *parts)
             mine = parts[0].lower() == "user" and len(parts) > 1 and parts[1].lower() in KEEP

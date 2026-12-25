@@ -18,14 +18,11 @@ In the exe
   PyInstaller (bootloader)   GPL 2.0 with an exception for the programs it packs
 In the exe as a separate program , not in this repository
   nhl24pc by HajDEO          GPL 2.0, built on shadPS4. Source: https://github.com/HajDEO/nhl24pc
-                             Our build is v0.9.5 with DLSS, DLSS 5 and frame generation added, without its launcher.exe. Our
+                             Our build is v0.9.5 with DLSS, DLSS 5 and frame generation added, without its launcher.exe, and
+                             with B5nny's online play (Ice House Live). Our
                              changes to that source, their list and the licence are in the folder "engine" of
                              https://github.com/MatusRiedl/nhl24-pc-icehouse. ICEHOUSE starts it as a separate program.
                              FFmpeg in it is shadPS4's ready-made build: https://github.com/shadps4-emu/ext-ffmpeg-core
-Only in an exe with online play packed in, as a separate program
-  The online engine          GPL 2.0: nhl24pc v0.9.3a by HajDEO, built on shadPS4, with Ice House's online changes (2026-12-13). Its
-                             source is https://github.com/HajDEO/nhl24pc, tag v0.9.3a, and our changes come with the exe, in the
-                             folder "Online engine source". The licence is in engines\icehouse-online\LICENSE.
 Downloaded from Puck Peak's server when the player switches DLSS or frame generation on, or the player's own files. Never in the exe
   NVIDIA DLSS and Streamline  (c) NVIDIA Corporation, under their own licences, which are in the same zip.
 Downloaded from Puck Peak's server when the player switches DLSS 5 on, or the player's own file. Never in the exe
