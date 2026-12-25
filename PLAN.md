@@ -54,7 +54,7 @@ The approved plan and the research are in `docs/` on the owner's PC (not in git:
 | 6g | Owner's list of 24 December: one blink, round loading sign, full screen first, DLSS 5, About, Multiplayer tab | Done. DLSS 5 seen in a match alone, and together with DLSS and 2x frame generation (RTX 5080 only) |
 | 6f | Motion | Done: checked frame by frame on every kind of click in the finished exe |
 | 7 | Release | `v0.1.0` published 2026-12-24 18:35 UTC with one file, `NHL-24-Icehouse.exe` (sha256 8c98209a…). Downloaded without signing in: identical. Set-up of the engine, NVIDIA's files from the server and an exe-to-exe update tried with that exe |
-| 8 | 0.1.1 with B5nny's online play | Draft on GitHub, not published. Launcher merged (99 tests), engine 0.9.5.3 built, Multiplayer tab checked in the packed exe. The exe has no server address, so Play online stays off. **The new engine has not been started with the game yet** |
+| 8 | 0.1.1 with B5nny's online play | Draft on GitHub, not published. Launcher merged (99 tests), engine 0.9.5.3 built, Multiplayer tab checked in the packed exe. The exe has no server address, so Play online stays off. The new engine starts NHL 24 offline up to the title screen; a match and signing in are **not tested yet** |
 
 **Engine and antivirus.** Microsoft Defender quarantines HajDEO's `NHL24-PC-v0.9.5.zip` as `Trojan:Win32/Suschil!rfn`. Most
 VirusTotal flags are on its `launcher.exe`, which we don't need. Not proven to be a false alarm. `packaging/build_engine.ps1`
