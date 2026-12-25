@@ -14,7 +14,8 @@ from . import download
 from .download import Cancelled
 from .install import Problem
 
-RELEASES = "https://api.github.com/repos/shutoutmexican30/nhl24-pc-icehouse/releases?per_page=30"
+RELEASES = ("https://api.github.com/repos/MatusRiedl/nhl24-pc-icehouse/releases?per_page=30",             # new ones go here
+            "https://api.github.com/repos/shutoutmexican30/nhl24-pc-icehouse/releases?per_page=30")       # the first one is here
 LIST, FORMAT = ".cimspkg.json", 1
 MAX_LIST = 1024 * 1024
 TRIES, WAIT_S = 30, 10                      # how often a broken connection is tried again without getting anywhere
@@ -40,13 +41,18 @@ def _package(data, assets):
 
 def newest():
     """The newest package that is online, or None. Raises when there is no connection."""
-    found = []
-    try:
-        releases = download.answer(os.environ.get("ICEHOUSE_MOD_RELEASES") or RELEASES)
-    except urllib.error.HTTPError as e:
-        if e.code == 404:
-            return None
-        raise
+    places = os.environ.get("ICEHOUSE_MOD_RELEASES", "").split() or RELEASES
+    found, releases, failed = [], [], []
+    for place in places:
+        try:
+            releases += download.answer(place)
+        except urllib.error.HTTPError as e:
+            if e.code != 404:
+                failed.append(e)
+        except (OSError, ValueError, http.client.HTTPException) as e:
+            failed.append(e)
+    if len(failed) == len(places):
+        raise failed[0]
     for r in releases:
         assets = {a["name"]: a["browser_download_url"] for a in r.get("assets") or []}
         name = next((n for n in assets if n.endswith(LIST)), None)

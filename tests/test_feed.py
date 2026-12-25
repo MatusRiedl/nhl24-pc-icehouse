@@ -192,3 +192,12 @@ def test_a_zip_on_this_pc(page, made, tmp_path):  # noqa: F811
 def test_the_engine_is_checked_without_the_feed(page, monkeypatch):  # noqa: F811
     monkeypatch.setattr(page, "_check", lambda: None)
     assert page.check_engine() == {}                                          # nothing answers at the packages' address
+
+
+def test_one_place_that_does_not_answer_is_no_harm(github, made, monkeypatch):  # noqa: F811
+    publish(made.p1, "--publish")
+    monkeypatch.setenv("ICEHOUSE_MOD_RELEASES", "http://127.0.0.1:9/ " + os.environ["ICEHOUSE_MOD_RELEASES"])
+    assert feed.newest()["version"] == "1"
+    monkeypatch.setenv("ICEHOUSE_MOD_RELEASES", "http://127.0.0.1:9/")
+    with pytest.raises(OSError):
+        feed.newest()

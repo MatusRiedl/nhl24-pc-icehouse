@@ -15,7 +15,7 @@ import urllib.request
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from icehouse import feed, mods  # noqa: E402
 
-API = os.environ.get("ICEHOUSE_MOD_API") or feed.RELEASES.split("?")[0]
+API = os.environ.get("ICEHOUSE_MOD_API") or feed.RELEASES[0].split("?")[0]
 PART = int(os.environ.get("ICEHOUSE_MOD_PART") or 1900 * 1024 ** 2)      # GitHub takes files below 2 GiB
 TRIES = 5
 
