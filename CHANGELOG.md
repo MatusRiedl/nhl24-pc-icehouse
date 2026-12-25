@@ -6,6 +6,8 @@ What changed in each version, for players.
 
 - Multiplayer, an early test: save a player name once, see the server, press Play online. It uses its own engine with its own saves and settings.
 - A warning before online play when your game has roster edits.
+- A report no longer holds your online sign-in, and its logs cover a whole match.
+- A build with online play packed in does not offer the released launcher as an update.
 
 ## 0.1.0
 

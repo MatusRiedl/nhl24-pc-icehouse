@@ -89,6 +89,15 @@ python packaging\zip_online.py <online engine folder> <its licence file> <kit fo
 
 `build.ps1` runs the tests and makes `dist\NHL 24 Icehouse.exe`. Our changes to the game engine are in [engine](engine/README.md). To run from source: `python -m icehouse`. Its files then go to `run\`.
 
+### Try online play in a launcher you already have
+
+1. Close the game and the launcher, and rename your `NHL-24-Icehouse.exe` so you can go back.
+2. Put your own build, with online play packed in, in its place. It adds `engines\icehouse-online`, with its own saves and settings. Your own engine isn't touched.
+3. Put back the game's roster on the **Roster** tab. A game with other mods needs a clean copy: put the launcher in an empty folder and choose your PKG folder.
+4. On **Multiplayer**, save a player name and press **Play online**.
+
+A build with online play packed in doesn't offer launcher updates, because the released launcher has no online play. To go back, put the old exe back.
+
 ## 🙏 Credits
 
 - **ICEHOUSE**: rosters, lines and ratings

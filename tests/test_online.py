@@ -157,3 +157,21 @@ def test_without_a_server_it_says_so(ready, root, fake_exe):
     os.remove(os.path.join(root, "online", "server.json"))
     ready.online_name("B5nny")
     assert "server address" in ready.play_online()["error"]
+
+
+def test_a_report_holds_no_sign_in():
+    from icehouse import report
+    text = report.scrub('value: "nhl24_at_abc.DEF-1", nhl24_rt_x9 nhl24_code_z Bearer abcdefghij Authorization: "Basic QUJDREVGRw==" '
+                        'SessionId: "ice0123456789" SessionId: 71c8abcdef00 name Tester_1', {})
+    for gone in ("abc.DEF", "x9", "code_z", "abcdefghij", "QUJDREVGRw", "ice0123456789", "71c8abcdef00"):
+        assert gone not in text
+    assert "name Tester_1" in text
+
+
+def test_a_build_with_online_play_never_offers_the_released_launcher(ready, monkeypatch):
+    from icehouse import update
+    monkeypatch.setattr(update, "packed", lambda: True)
+    ready._own = {"version": "9.9.9"}
+    assert ready._own_update() == "9.9.9"
+    monkeypatch.setattr(online, "packed", lambda: "icehouse-online.zip")
+    assert ready._own_update() is None and "newest" in ready.update_launcher()["error"]

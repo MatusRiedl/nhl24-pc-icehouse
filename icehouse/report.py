@@ -1,5 +1,5 @@
 """A zip for asking for help: versions, settings and the last logs. It is only written to the logs folder; the player looks
-at it and sends it. The names of the player, the PC and their folders are taken out of every file. No saves, no game files."""
+at it and sends it. Sign-in tokens and the names of the player, the PC and their folders are taken out of every file. No saves, no game files."""
 import json
 import os
 import platform
@@ -7,11 +7,17 @@ import re
 import time
 import zipfile
 
-TAIL = 1_500_000
+TAIL = 60_000_000        # a whole online match: the game writes over 1 MB a minute, and it zips well
+# Online sign-in, as the game prints it
+SECRETS = ((re.compile(r"\bnhl24_(at|rt|idt|code)_[A-Za-z0-9._~+/=-]+"), r"<sign-in \1>"),
+           (re.compile(r"(?i)\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{8,}"), r"\1 <removed>"),
+           (re.compile(r"(?i)(session_?(?:id|key|token)[\"']?\s*[:=]\s*[\"']?)[A-Za-z0-9._~+/=-]{8,}"), r"\1<removed>"))
 
 
 def scrub(text, folders):
-    """folders: {token: path}. The longest path goes first, then the user's and the PC's name."""
+    """Sign-in tokens go first. folders: {token: path}. The longest path goes first, then the user's and the PC's name."""
+    for pattern, instead in SECRETS:
+        text = pattern.sub(instead, text)
     for token, path in sorted(folders.items(), key=lambda f: -len(f[1] or "")):
         if path and len(path) > 3:
             p = r"[\\/]+".join(map(re.escape, re.split(r"[\\/]+", path.rstrip("\\/"))))
