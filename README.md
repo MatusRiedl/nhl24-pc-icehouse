@@ -89,7 +89,7 @@ To pack online play in too, run this before `build.ps1`. The kit folder holds `n
 python packaging\zip_online.py <kit folder> build\icehouse-online.zip
 ```
 
-`build.ps1` runs the tests and makes `dist\NHL 24 Icehouse.exe`. Our changes to the game engine are in [engine](engine/README.md). To run from source: `python -m icehouse`. Its files then go to `run\`.
+`build.ps1` runs the tests and makes `dist\NHL 24 Icehouse.exe`. Our changes to the game engine are in [engine](engine/README.md). To run from source: `python -m icehouse`. Its files then go to `run\`, or to the folder in `ICEHOUSE_HOME`. Every step up to a published version is in [docs/RELEASING.md](docs/RELEASING.md).
 
 ## 🙏 Credits
 

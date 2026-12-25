@@ -15,6 +15,7 @@ $local = Join-Path $root 'engine-build\dotnet\dotnet.exe'
 if ($Dotnet -eq 'dotnet' -and (Test-Path $local)) { $Dotnet = $local }
 $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'; $env:DOTNET_NOLOGO = '1'
 if (Test-Path (Join-Path $root 'engine-build')) {
+    New-Item -ItemType Directory -Force (Join-Path $root 'engine-build\tmp') | Out-Null
     $env:NUGET_PACKAGES = Join-Path $root 'engine-build\nuget'
     $env:TEMP = $env:TMP = Join-Path $root 'engine-build\tmp'
 }
