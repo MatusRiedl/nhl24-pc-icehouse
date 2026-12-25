@@ -124,7 +124,7 @@ function play() {
   const notice = S.problem ? `<div class="notice bad"><span>${esc(S.problem)}</span></div>`
     : crash ? `<div class="notice"><span>NHL 24 closed with an error after ${span(r.seconds)}.</span>${S.runs[0]?.log ? act('log', 'View log', 'btn s push', false, S.runs[0].log) : ''}</div>`
     : S.custom_roster && !S.running && !S.job ? `<div class="notice"><span>A custom roster in your saves hides roster edits.</span><button class="btn s push" data-custom>What to do</button></div>`
-    : S.job ? `<div class="notice"><span>${esc(S.job.text)}${share(S.job) === null ? '' : `, ${share(S.job)}%`}</span>${act('cancel', 'Cancel', 'btn s push')}</div>`
+    : S.job ? `<div class="notice"><span>${esc(S.job.text)}${share(S.job) === null ? '' : `, ${share(S.job)}%`}</span>${S.job.fixed ? '' : act('cancel', 'Cancel', 'btn s push')}</div>`
     : look && !S.running ? `<div class="notice"><span>${look}. Nothing is in your game yet.</span><button class="btn s push" data-go="${up ? 'updates' : 'ratings'}">Look</button></div>` : '';
   return `<div class="page p-play"><section class="card">${notice}<div class="hero"><div><h1>NHL 24</h1><div class="menu" style="margin-top:14px">${items.map((m, i) => `${m[0] ? `<div class="lab">${m[0]}</div>` : ''}<button class="mi${i === menu ? ' on' : ''}" data-menu="${i}" ${m[3]}><b>${m[1]}</b><small>${m[2]}</small></button>`).join('')}</div></div>
     <div><div class="blk"><div class="lab">Engine</div><select id="engine" aria-label="Engine"${dis ? ' disabled' : ''}>${list.map((x) => `<option value="${esc(x.id)}"${x.id === e.id ? ' selected' : ''}>${esc(x.name)}${x.installed ? '' : ', not found'}</option>`).join('')}${S.main_installed ? '' : '<option value="+get">Get nhl24pc by HajDEO</option>'}<option value="+add">Add an engine...</option></select>
@@ -196,11 +196,17 @@ const P = {
   },
   multi: () => `<div class="page"><section class="card soon multi"><i class="tag">Under construction</i><h2>Multiplayer</h2><p>Online play for NHL 24 is being built. It is not in version ${esc(S.version)} yet; a launcher update brings it to this tab.</p><p>News comes on our Discords first.</p><div class="links">${discords()}</div></section></div>`,
   updates() {
-    const dis = held();
+    const dis = held(), m = S.mod, n = m?.new, now = m?.in, named = (x) => `${esc(x.name)} ${esc(x.version)}`;
+    const mod = !m ? '' : card('Mod packages', '', (now ? set(named(now), now.whole ? 'In your game' : '<span class="err">Only went in halfway. Take it out to put your files back</span>', act('mod_remove', 'Take it out', now.whole ? 'btn s' : 'btn main', dis)) : '')
+      + (n && !n.same ? set(named(n), `${now ? 'Ready to go in, in its place' : 'Ready to go in'}: ${n.files} files, ${size(n.size)}`, act('mod_install', now ? 'Update' : 'Install', !now || now.whole ? 'btn main' : 'btn s', dis)) : '')
+      + (m.other_engine ? set('Engine for this mod', "Its patches of the game only work with the engine in the game's folder", act('mod_engine', 'Use that engine', 'btn s', dis)) : '')
+      + set('Another package', n ? 'The newest one in Downloads is shown here' : 'None in your Downloads folder', act('mod_choose', 'Choose file', 'btn s', dis))
+      + (S.job?.kind === 'mod' ? `<p class="pp">${esc(S.job.text)}${share(S.job) === null ? '' : `, ${share(S.job)}%`}</p><div class="meter${share(S.job) === null ? ' unknown' : ''}"><i style="width:${share(S.job) ?? 0}%"></i></div>${S.job.fixed ? '' : `<p class="pp">${act('cancel', 'Cancel', 'btn s')}</p>`}` : S.problem ? `<p class="pp err">${esc(S.problem)}</p>` : `<p class="pp">For .cimspkg files, such as the Center Ice mod. Taking one out puts every file back.</p>`));
     const eng = !S.main_installed ? ['Not installed', act('get_engine', 'Install', 'btn s', dis)]
       : S.engine_update ? [`v${esc(S.newest)} is out${S.main_version ? `, you have v${esc(S.main_version)}` : ''}`, act('get_engine', 'Update', 'btn main', dis)]
       : [`${S.main_version ? `v${esc(S.main_version)}, ` : ''}${S.newest ? 'up to date' : 'could not check'}`, act('check_engine', 'Check again', 'btn s', dis)];
-    return `<div class="page p-updates"><div class="col">${card('Programs', '', set('nhl24pc by HajDEO', eng[0], eng[1]) + set('ICEHOUSE launcher', S.own_update ? `${esc(S.own_update)} is out, you have ${esc(S.version)}` : `Version ${esc(S.version)}`, S.own_update ? act('update_launcher', 'Update', 'btn main', dis) : '') + set('Something wrong?', 'A zip with your logs and settings. Your name and folders are taken out.', act('make_report', 'Make a report', 'btn s')) + (S.job ? `<p class="pp">${esc(S.job.text)}${share(S.job) === null ? '' : `, ${share(S.job)}%`}</p>` : S.problem ? `<p class="pp err">${esc(S.problem)}</p>` : '<p class="pp">An update keeps your saves, settings and keys.</p>'))}
+    return `<div class="page p-updates"><div class="col">${card('Programs', '', set('nhl24pc by HajDEO', eng[0], eng[1]) + set('ICEHOUSE launcher', S.own_update ? `${esc(S.own_update)} is out, you have ${esc(S.version)}` : `Version ${esc(S.version)}`, S.own_update ? act('update_launcher', 'Update', 'btn main', dis) : '') + set('Something wrong?', 'A zip with your logs and settings. Your name and folders are taken out.', act('make_report', 'Make a report', 'btn s')) + (S.job && S.job.kind !== 'mod' ? `<p class="pp">${esc(S.job.text)}${share(S.job) === null ? '' : `, ${share(S.job)}%`}</p>` : S.problem && !m ? `<p class="pp err">${esc(S.problem)}</p>` : '<p class="pp">An update keeps your saves, settings and keys.</p>'))}
+      ${mod}
       ${card('About', '', `<div class="links">${discords()}<button class="kofi" data-link="kofi" title="ko-fi.com/iksperial"><i>☕</i>Support the development</button></div>` + '<p class="pp">Rosters, lines and ratings by ICEHOUSE. Launcher by Puck Peak. The game engine is nhl24pc by HajDEO, built on shadPS4 (GPL-2.0). ICEHOUSE starts it as a separate program. <button class="link" data-act="open" data-value="licences">Licences and source</button></p><p class="pp">Not affiliated with EA SPORTS or the NHL. You need your own copy of NHL 24.</p>')}</div>${framed() ? '<div></div>' : closed('Roster updates')}</div>`;
   },
 };
@@ -231,7 +237,7 @@ function same(a, b) {
 function top() {
   const j = S.job, run = S.running, b = $('#play'), p = j ? share(j) : null, off = !ready() || !S.engine.installed || held();
   b.disabled = !!off; b.className = 'play' + (run ? ' running' : '');
-  patch(b, run ? `Playing${S.mine ? ' ' + clock(S.elapsed) : ''}` : j ? `${S.main_installed && j.kind === 'engine' ? 'Working' : 'Installing'}${p === null ? '' : ` ${p}%`}` : `${off ? '' : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3l15 9-15 9z"/></svg>'}Play NHL 24`);
+  patch(b, run ? `Playing${S.mine ? ' ' + clock(S.elapsed) : ''}` : j ? `${S.main_installed && j.kind === 'engine' || j.kind === 'mod' ? 'Working' : 'Installing'}${p === null ? '' : ` ${p}%`}` : `${off ? '' : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3l15 9-15 9z"/></svg>'}Play NHL 24`);
   patch($('#ver'), `ICEHOUSE ${esc(S.version)}`);
   patch($('#status'), note ? `<span class="${note.bad ? 'err' : 'ok'}">${esc(note.text)}</span>` : TOOLS.includes(tab) && open() && toolStatus?.text ? `<span class="${{ bad: 'err', error: 'err', caution: 'warn', warning: 'warn', good: 'ok' }[toolStatus.tone] || ''}">${esc(toolStatus.text)}</span>`
     : S.tools.busy ? 'ICEHOUSE is changing the rosters in your game'
@@ -271,6 +277,7 @@ async function doAct(name, value) {
   if (name === 'restore') return restoreBox();
   if (name === 'runs') return runsBox();
   if (name === 'log') return logBox(value);
+  if (name === 'mod_install' || name === 'mod_remove') return modBox(name);
   const r = await (name === 'open' ? call('open', value) : call(name));
   if (!r.error && DONE[name]) say(DONE[name]);
   if (r.name) say(`${r.name} is in the logs folder. Nothing was sent.`);
@@ -302,6 +309,10 @@ function customBox() {
   told = true;
   box('You have a custom roster', '<p>It was made in the game (Rosters, or a change in Edit Lines). NHL 24 plays with it, so what you change here does not show in the game.</p><p>ICEHOUSE can take it out of your saves, and the game uses its own roster with your ICEHOUSE edits. A backup is made first: Restore a save brings the custom roster back.</p>', `<button class="btn main" data-aside${held() ? ' disabled' : ''}>Use the ICEHOUSE roster</button>`);
 }
+async function modBox(name) {
+  const r = await call(name); if (!r.ask) return;
+  box(name === 'mod_install' ? 'Put this mod in your game?' : 'Take the mod out?', `<p>${esc(r.ask)}</p>`, `<button class="btn main" data-modyes="${name}">${name === 'mod_install' ? 'Put it in' : 'Take it out'}</button>`);
+}
 async function start(yes) {
   const r = await call('play', !!yes);
   if (r.ask) box('Before you play', `<p>${esc(r.ask)}</p>`, '<button class="btn main" data-playyes>Play anyway</button>');
@@ -315,6 +326,7 @@ addEventListener('click', async (e) => {
   if (t.id === 'play') { t.disabled = true; return start(); }
   if ('close' in d) return closeBox();
   if ('playyes' in d) { closeBox(); return start(true); }
+  if (d.modyes) { closeBox(); return call(d.modyes, true); }
   if (d.restore) { closeBox(); const r = await call('restore', d.restore); if (!r.error) say(DONE.restore); return; }
   if ('custom' in d) return customBox();
   if ('aside' in d) { closeBox(); return doAct('set_rosters_aside'); }

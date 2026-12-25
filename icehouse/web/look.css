@@ -136,6 +136,7 @@ select, input[type=text] { width: 100%; height: 38px; padding: 0 11px; backgroun
 .strip { flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--line); } .strip > div { padding: 13px 20px 14px; } .strip > div + div { border-left: 1px solid var(--line); }
 .big { font: 700 26px/1.15 var(--tall); font-stretch: 75%; }
 .meter { height: 5px; margin: 6px 0; background: rgba(255,255,255,.1); overflow: hidden; } .meter i { display: block; height: 100%; background: #DDE5F7; }
+.card > .meter { margin: 6px 20px; }
 .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .tile { padding: 9px 12px 10px; background: var(--well); border: 1px solid var(--line); border-radius: 3px; } .tile small { color: var(--text-2); font-size: 13px; }
 .promo { position: relative; flex: none; display: block; width: 100%; text-align: left; padding: 15px 20px 16px; overflow: hidden; border-radius: 4px; background: linear-gradient(100deg, #6E0C49 0%, #A3125F 60%, #C22272 100%); box-shadow: 0 12px 34px rgba(0,0,0,.4); }
 .promo:hover { filter: brightness(1.1); } .promo b { display: block; font: 700 25px/1.1 var(--tall); font-stretch: 75%; text-transform: uppercase; } .promo span { font-size: 14px; } .promo svg { position: absolute; right: 0; top: 0; height: 100%; }

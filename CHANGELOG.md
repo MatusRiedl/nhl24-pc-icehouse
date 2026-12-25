@@ -2,6 +2,10 @@
 
 What changed in each version, for players.
 
+## Next
+
+- Mod packages (.cimspkg), such as the Center Ice mod: ICEHOUSE finds the newest one in your Downloads folder, checks that it fits your game, puts it in and reads every file back. A newer package goes in the place of the old one, and Take it out puts every file back.
+
 ## 0.1.0
 
 - Choose your PKG folder once: ICEHOUSE puts the game engine in place, installs NHL 24 and its 1.60 update. A zip, 7z or rar with the PKGs in it works too.
