@@ -191,7 +191,7 @@ const P = {
     if (e.installed && !s) return `<div class="page"><section class="card soon"><h2>Graphics</h2><p>${esc(e.name)} has no settings file of its own yet, so ICEHOUSE leaves its settings alone. Change them in the engine itself.</p><p>If it keeps a user folder beside its exe, they appear here after its first start.</p></section></div>`;
     if (!e.installed) return soon('Graphics', 'Set up the game first: these settings belong to the game engine.');
     return `<div class="page p-gfx"><section class="card"><div class="head"><h2>Graphics</h2><span class="r">${S.running ? 'Close NHL 24 to change these' : 'Used the next time you press Play'}</span></div><div class="scroll"><div class="grp" style="padding-top:4px">Display</div>${set('Display mode', '', seg('display', DISPLAY, s.display, dis))}${set('Window size', s.display !== 'window' ? 'For a window. Full screen fills your whole screen' : SIZES.some((x) => x[0] === s.size) ? 'The picture is scaled up to this size' : `Now ${esc(s.size)}`, seg('size', SIZES, s.size, dis))}${set('VSync', 'No tearing; can add a little input delay', tg('data-switch="vsync"', s.vsync, 'VSync', dis))}${s.hdr ? sw('hdr', 'HDR', 'Not tested with NHL 24 yet') : ''}
-      <div class="grp">Picture</div>${e.nvidia && e.nvidia.dlss ? set('Upscaling', upscaleHint(s, e.nvidia), seg('upscale', [['off', 'Off'], ['fsr', 'FSR'], ['dlss', 'DLSS']], s.upscale, dis)) : sw('fsr', 'FSR upscaling', "The game's 1080p picture, scaled up to a larger window")}${e.nvidia && e.nvidia.frames ? set('Frame generation', framesHint(s, e.nvidia), seg('frames', [[0, 'Off'], [1, '2x'], [2, '3x'], [3, '4x']].slice(0, e.nvidia.frames + 1), s.frames, dis)) : ''}${e.nvidia && e.nvidia.dlss ? nvidiaFiles(e.nvidia, dis) + dlss5(s, e.nvidia, dis) : ''}${set('Sharpening', s.fsr ? 'Shows in a window larger than 1080p' : 'Needs FSR', `<div class="row"><input type="range" id="sharpen" min="0" max="100" step="5" value="${s.sharpen}" style="--f:${s.sharpen}%" aria-label="Sharpening"${dis || !s.fsr ? ' disabled' : ''}><b style="width:42px;text-align:right">${s.sharpen}%</b></div>`)}${sw('smooth', 'Smooth menus', 'Menus and cutscenes above 30 fps')}${set('Frame rate limit', 'Tried at 120: the game keeps its normal speed', seg('cap', CAPS.includes(s.cap) ? CAPS.map((n) => [n, String(n)]) : [...CAPS, s.cap].sort((a, b) => a - b).map((n) => [n, String(n)]), s.cap, dis))}${sw('fps', 'Show the frame rate', 'In the corner while you play')}${s.pro ? sw('pro', 'PS4 Pro mode', 'NHL 24 stays black with it. Turn it off') : ''}${sw('shaders', 'Keep shaders between runs', 'Less stutter after the first game')}</div></section>
+      <div class="grp">Picture</div>${e.nvidia && e.nvidia.dlss ? set('Upscaling', upscaleHint(s, e.nvidia), seg('upscale', [['off', 'Off'], ['fsr', 'FSR'], ['dlss', 'DLSS']], s.upscale, dis)) : sw('fsr', 'FSR upscaling', "The game's 1080p picture, scaled up to a larger window")}${e.nvidia && e.nvidia.frames ? set('Frame generation', framesHint(s, e.nvidia), seg('frames', [[0, 'Off'], [1, '2x'], [2, '3x'], [3, '4x']].slice(0, e.nvidia.frames + 1), s.frames, dis)) : ''}${e.nvidia && e.nvidia.dlss ? nvidiaFiles(e.nvidia, dis) + dlss5(s, e.nvidia, dis) : ''}${set('Sharpening', s.fsr ? 'Shows in a window larger than 1080p' : 'Needs FSR', `<div class="row"><input type="range" id="sharpen" min="0" max="100" step="5" value="${s.sharpen}" style="--f:${s.sharpen}%" aria-label="Sharpening"${dis || !s.fsr ? ' disabled' : ''}><b style="width:42px;text-align:right">${s.sharpen}%</b></div>`)}${sw('smooth', 'Smooth menus', 'Menus and cutscenes above 30 fps')}${set('Frame rate limit', 'Tried at 120: the game keeps its normal speed', seg('cap', CAPS.includes(s.cap) ? CAPS.map((n) => [n, String(n)]) : [...CAPS, s.cap].sort((a, b) => a - b).map((n) => [n, String(n)]), s.cap, dis))}${sw('fps', 'Show the frame rate', 'In the corner while you play')}${sw('pro', 'PS4 Pro mode', 'The sharper picture of a PS4 Pro. Heavier on the graphics card')}${s.pro ? set('PS4 Pro picture', 'The size the game draws in', `<div class="seg" role="group">${['1080p', '1440p', '4K'].map((n) => `<button data-prosize="${n}" aria-pressed="${n === S.pro_size}" class="${n === S.pro_size ? 'on' : ''}"${dis ? ' disabled' : ''}>${n}</button>`).join('')}</div>`) : ''}${sw('shaders', 'Keep shaders between runs', 'Less stutter after the first game')}</div></section>
       <div class="col">${card('This PC', '', `<div style="padding:0 20px 14px">${pcRows()}${kv('Screen', `${Math.round(screen.width * devicePixelRatio / 2) * 2} × ${Math.round(screen.height * devicePixelRatio / 2) * 2}`)}${kv('Engine', esc(e.name))}</div>`)}
       ${e.lacks.includes('stable') ? '' : card('If something is wrong', '', pref('stable', 'Stable mode', 'Waits for the graphics card; a little slower, fewer rare crashes') + (e.lacks.includes('diag') ? '' : pref('diag', 'More details in the log', 'For a report. Turn it off again: it slows the game')))}</div></div>`;
   },
@@ -201,12 +201,16 @@ const P = {
     return `<div class="page p-multi"><div class="col">${card('Online play', S.running ? 'Close NHL 24 to change these' : '', set('Player name', 'Shown to other players. 3 to 16 letters, digits or _. Every player needs a different one.', `<div class="row"><input id="oname" type="text" maxlength="16" value="${esc(typed ?? o.name)}" aria-label="Player name"${dis ? ' disabled' : ''}><button class="btn s" data-onlinename${dis ? ' disabled' : ''}>Save</button></div>`) + set('Server', 'Where your matches are found', `<b>${esc(o.server || 'Not set')}</b>`) + (o.edited ? '<p class="pp err">Your game has roster edits. Both players need the same roster: put back the game\'s roster on the Roster tab before you play online.</p>' : '') + `<p class="pp">Online play uses its own engine, with its own settings and saves. Your normal engine and its saves are not changed. The first time, EA's user agreement appears in the game: accept it there.</p><div class="foot"><span class="hint">${S.running ? 'NHL 24 is running' : !o.name ? 'Save your player name first' : ok ? 'Ready' : !o.server ? 'This launcher came without a server address' : 'Set up the game on the Play tab first'}</span><button class="btn main" data-onlineplay${ok && !dis ? '' : ' disabled'}>Play online</button></div>`)}</div></div>`;
   },
   updates() {
-    const dis = held(), m = S.mod, n = m?.new, now = m?.in, named = (x) => `${esc(x.name)} ${esc(x.version)}`;
+    const dis = held(), m = S.mod, n = m?.new, o = m?.online, g = S.mod_get, now = m?.in, named = (x) => `${esc(x.name)} ${esc(x.version)}`;
     const mod = !m ? '' : card('Mod packages', '', (now ? set(named(now), now.whole ? 'In your game' : '<span class="err">Only went in halfway. Take it out to put your files back</span>', act('mod_remove', 'Take it out', now.whole ? 'btn s' : 'btn main', dis)) : '')
-      + (n && !n.same ? set(named(n), `${now ? 'Ready to go in, in its place' : 'Ready to go in'}: ${n.files} files, ${size(n.size)}`, act('mod_install', now ? 'Update' : 'Install', !now || now.whole ? 'btn main' : 'btn s', dis)) : '')
+      + (n && !n.same ? set(named(n), `${now ? 'Ready to go in, in its place' : 'Ready to go in'}: ${n.zip ? 'a zip' : `${n.files} files`}, ${size(n.size)}`, act('mod_install', now ? 'Update' : 'Install', !now || now.whole ? 'btn main' : 'btn s', dis)) : '')
+      + (g ? set(esc(g.text), share(g) === null ? 'You can play meanwhile' : `${size(g.done)} of ${size(g.total)}. You can play meanwhile`, act('mod_get_stop', 'Cancel', 'btn s')) + (share(g) === null ? '' : `<div class="meter"><i style="width:${share(g)}%"></i></div>`)
+        : o ? set(named(o), `${now ? 'A newer one is online' : 'Online'}, ${size(o.size)}`, act('mod_get', now ? 'Update' : 'Download and install', 'btn main', dis)) : '')
+      + (S.mod_get_problem ? `<p class="pp err">${esc(S.mod_get_problem)}</p>` : '')
+      + pref('ask_mods', 'Tell me about new mod packages', 'Asks when a newer one is out. You decide')
       + (m.other_engine ? set('Engine for this mod', "Its patches of the game only work with the engine in the game's folder", act('mod_engine', 'Use that engine', 'btn s', dis)) : '')
-      + set('Another package', n ? 'The newest one in Downloads is shown here' : 'None in your Downloads folder', act('mod_choose', 'Choose file', 'btn s', dis))
-      + (S.job?.kind === 'mod' ? `<p class="pp">${esc(S.job.text)}${share(S.job) === null ? '' : `, ${share(S.job)}%`}</p><div class="meter${share(S.job) === null ? ' unknown' : ''}"><i style="width:${share(S.job) ?? 0}%"></i></div>${S.job.fixed ? '' : `<p class="pp">${act('cancel', 'Cancel', 'btn s')}</p>`}` : S.problem ? `<p class="pp err">${esc(S.problem)}</p>` : `<p class="pp">For .cimspkg files, such as the Center Ice mod. Taking one out puts every file back.</p>`));
+      + set('Another package', n ? 'The newest one on this PC is shown here' : 'None found on this PC', act('mod_choose', 'Choose file', 'btn s', dis))
+      + (S.job?.kind === 'mod' ? `<p class="pp">${esc(S.job.text)}${share(S.job) === null ? '' : `, ${share(S.job)}%`}</p><div class="meter${share(S.job) === null ? ' unknown' : ''}"><i style="width:${share(S.job) ?? 0}%"></i></div>${S.job.fixed ? '' : `<p class="pp">${act('cancel', 'Cancel', 'btn s')}</p>`}` : S.problem ? `<p class="pp err">${esc(S.problem)}</p>` : `<p class="pp">For .cimspkg files and zips of them, such as the Center Ice mod. Taking one out puts every file back.</p>`));
     const eng = !S.main_installed ? ['Not installed', act('get_engine', 'Install', 'btn s', dis)]
       : S.engine_update ? [`v${esc(S.newest)} is out${S.main_version ? `, you have v${esc(S.main_version)}` : ''}`, act('get_engine', 'Update', 'btn main', dis)]
       : [`${S.main_version ? `v${esc(S.main_version)}, ` : ''}${S.newest ? 'up to date' : 'could not check'}`, act('check_engine', 'Check again', 'btn s', dis)];
@@ -268,7 +272,7 @@ let asking = false;
 async function refresh(force) {
   if (asking && !force) return;
   asking = true;
-  try { S = await pywebview.api.state(); draw(force); } finally { asking = false; }
+  try { S = await pywebview.api.state(); draw(force); offerBox(); } finally { asking = false; }
 }
 function say(text, bad) { note = { text, bad }; clearTimeout(noteTimer); noteTimer = setTimeout(() => { note = null; if (S) top(); }, bad ? 9000 : 4000); if (S) top(); }
 async function call(name, ...args) {
@@ -288,9 +292,9 @@ async function doAct(name, value) {
   if (r.name) say(`${r.name} is in the logs folder. Nothing was sent.`);
 }
 let back = null;
-function box(title, body, buttons) {
+function box(title, body, buttons, close = true) {
   back = document.activeElement;
-  $('#modal').innerHTML = `<section class="card box" role="dialog" aria-modal="true" aria-label="${title}"><div class="head"><h2>${title}</h2></div>${body}<div class="foot">${buttons}<button class="btn push" data-close>Close</button></div></section>`;
+  $('#modal').innerHTML = `<section class="card box" role="dialog" aria-modal="true" aria-label="${title}"><div class="head"><h2>${title}</h2></div>${body}<div class="foot">${buttons}${close ? '<button class="btn push" data-close>Close</button>' : ''}</div></section>`;
   $('#modal').hidden = false; $('#modal').querySelector('button').focus();
 }
 function closeBox() { $('#modal').hidden = true; $('#modal').innerHTML = ''; if (back?.isConnected) back.focus(); }
@@ -322,6 +326,13 @@ async function modBox(name) {
   const r = await call(name); if (!r.ask) return;
   box(name === 'mod_install' ? 'Put this mod in your game?' : 'Take the mod out?', `<p>${esc(r.ask)}</p>`, `<button class="btn main" data-modyes="${name}">${name === 'mod_install' ? 'Put it in' : 'Take it out'}</button>`);
 }
+let offered = '';
+function offerBox() {                                       // a new mod package: once, and not over another box
+  const a = S.mod?.ask;
+  if (!a || offered === a.id || !$('#modal').hidden) return;
+  offered = a.id;
+  box(esc(a.title), `<p>${esc(a.text)}</p>`, `<button class="btn main" data-offer="yes">${a.online ? 'Download and install' : S.mod.in ? 'Update now' : 'Install now'}</button><button class="btn" data-offer="later">Not now</button><button class="btn" data-offer="skip">Skip this version</button>`, false);
+}
 async function start(yes) {
   const r = await call(online ? 'play_online' : 'play', !!yes);
   if (r.ask) box('Before you play', `<p>${esc(r.ask)}</p>`, '<button class="btn main" data-playyes>Play anyway</button>');
@@ -337,6 +348,7 @@ addEventListener('click', async (e) => {
   if ('onlinename' in d) return saveName();
   if ('close' in d) return closeBox();
   if ('playyes' in d) { closeBox(); return start(true); }
+  if (d.offer) { closeBox(); return call('mod_answer', offered, d.offer); }
   if (d.modyes) { closeBox(); return call(d.modyes, true); }
   if (d.restore) { closeBox(); const r = await call('restore', d.restore); if (!r.error) say(DONE.restore); return; }
   if ('custom' in d) return customBox();
@@ -349,6 +361,7 @@ addEventListener('click', async (e) => {
   if (d.act) return doAct(d.act, d.value);
   if ('copylog' in d) { await navigator.clipboard.writeText($('#modal pre').textContent).then(() => say('The log is copied'), () => say('Windows did not let ICEHOUSE copy it. Select the text and press Ctrl+C.', true)); return; }
   if (d.set === 'cap' || d.set === 'frames') return call('set_engine', d.set, +d.value);
+  if (d.prosize) return call('set_pro_size', d.prosize);
   if (d.set === 'priority') return call('set_priority', d.value);
   if (d.set) return call('set_engine', d.set, d.value);
   if (d.switch) return call('set_engine', d.switch, !t.classList.contains('on'));
