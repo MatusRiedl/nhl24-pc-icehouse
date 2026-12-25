@@ -32,7 +32,9 @@ The approved plan and the research are in `docs/` on the owner's PC (not in git:
 - A new player starts with full screen and 1080p (`config.FIRST`); settings that exist are never changed.
 - The page is changed in place (`patch` in `app.js`), and a pick shows at once (`usePick` in `ui.js`): making the page again was the second blink.
 - The owner's own exe is `run/NHL 24 Icehouse.exe`, with one Desktop shortcut. Each new build replaces that same file.
-- Online play is made by another developer, who joins the repository once it is public.
+- Online play is made by B5nny, invited to the repository with write access (2026-12-25). `main` takes pull requests with one approval, version tags are the owner's, and releases cannot be changed once published (from the next one on; v0.1.0 is older than that rule).
+- Online play uses the same engine as offline play: B5nny's changes moved into our build as 0.9.5.3, active only with `user/icehouse_online.json`. The launcher installs that engine a second time in `engines/icehouse-online` with its own settings and saves, so offline play is not touched.
+- The next version is 0.1.1, on the branch `release-0.1.1`. It is prepared as a draft and published only when the owner says so.
 - A custom roster made in the game hides roster edits: the page says so and can set it aside after a backup.
 
 ## Status (2026-12-24)
