@@ -2,6 +2,10 @@
 
 What changed in each version, for players.
 
+## Next
+
+- PS4 Pro mode, on the Graphics tab, drawn in 1080p, 1440p or 4K. ICEHOUSE changes a few bytes of the game's program the way ICEHOUSE's V3.2 package does, because the picture goes black without that, and puts them back when you switch it off.
+
 ## 0.1.1
 
 - Fixed: NHL 24 could close with an error while a match was loading.
