@@ -4,6 +4,7 @@ What changed in each version, for players.
 
 ## 0.1.1 (not released yet)
 
+- Fixed: NHL 24 could close with an error while a match was loading.
 - Multiplayer, an early test made by B5nny: save a player name once, see the server, press Play online. It has its own copy of the engine, with its own saves and settings, so your normal game stays as it is.
 - A warning before online play when your game has roster edits.
 - A report no longer holds your online sign-in, and its logs cover a whole match.
