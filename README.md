@@ -65,8 +65,9 @@ More in [QUICKSTART](QUICKSTART.md).
 - **A custom roster made in the game hides roster edits.** ICEHOUSE tells you and can set it aside, after a backup.
 - **DLSS 5 redraws the finished picture**, menus and score too, and is heavy on the graphics card. Its file (263 MB) is downloaded when you first switch it on. It was tried on an RTX 5080 only.
 - **DLSS and frame generation need our build of the engine**, which comes with ICEHOUSE. NVIDIA's files (36 MB) are downloaded from Puck Peak's server when you first switch one on, or you choose your own on the Graphics tab. Frame generation also needs hardware-accelerated GPU scheduling in Windows and turns VSync off.
-- **Multiplayer is an early test.** So far it was only tried with two copies of the game on one PC. The online game patches and the server address are not in this repository; a build without them says "Not installed" on the Multiplayer tab.
-- This is a first version, tried on one PC.
+- **Multiplayer is an early test.** The server is not open to everyone yet, so **Play online** is off in v0.1.1. An update switches it on.
+- **Mod packages can change any file beside the game**, programs too. Only install ones from people you trust. NHL 24 has not been started with one from this launcher yet.
+- This is an early version, tried on few PCs.
 - ICEHOUSE's build and shadPS4 can be added, but NHL 24 has not been tried with them from this launcher.
 - The European version (CUSA37934) is untested.
 

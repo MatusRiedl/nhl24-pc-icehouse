@@ -57,7 +57,7 @@ The approved plan and the research are in `docs/` on the owner's PC (not in git:
 | 6g | Owner's list of 24 December: one blink, round loading sign, full screen first, DLSS 5, About, Multiplayer tab | Done. DLSS 5 seen in a match alone, and together with DLSS and 2x frame generation (RTX 5080 only) |
 | 6f | Motion | Done: checked frame by frame on every kind of click in the finished exe |
 | 7 | Release | `v0.1.0` published 2026-12-24 18:35 UTC with one file, `NHL-24-Icehouse.exe` (sha256 8c98209a…). Downloaded without signing in: identical. Set-up of the engine, NVIDIA's files from the server and an exe-to-exe update tried with that exe |
-| 8 | 0.1.1 with B5nny's online play | Draft on GitHub, not published. Launcher merged with ICEHOUSE's mod packages (124 tests), engine 0.9.5.3 built, Multiplayer tab checked in the packed exe. The exe has no server address, so Play online stays off. The new engine plays a match offline and signs in to a test server on this PC. Versus and two homes are **not tested yet** |
+| 8 | 0.1.1 with B5nny's online play and ICEHOUSE's mod packages | `v0.1.1` published 2026-12-25 on the owner's go, online engine and game patches included, its source in `engine/`. No server address, so Play online is off: the server did not answer on that day. 124 tests. Versus, two homes and the game with a mod package are **not tested yet** |
 | 8b | Crash while a match loads | **In the public v0.1.0 (engine 0.9.5.2) too.** Seen twice in two tries with one set-up (1080p full screen, no DLSS, Capitals at Rangers); another set-up (DLSS, Vegas at Anaheim) got through. Cause: HajDEO's static patcher read some code from a wrong start and wrote into the middle of an instruction. Fixed in 0.9.5.3 (`src/core/cpu_patches.cpp`); the same match then played. HajDEO's own v0.9.5 has the same code and should hear about it |
 
 **Engine and antivirus.** Microsoft Defender quarantines HajDEO's `NHL24-PC-v0.9.5.zip` as `Trojan:Win32/Suschil!rfn`. Most
@@ -71,8 +71,8 @@ Open: the licence of this repository; replacing Oodle; the European version; PKG
 launcher folders with letters outside the PC's own code page.
 
 ## Next steps
-1. Owner decides: bring the crash fix to players now, as a version without online play (needs no answer from B5nny; its engine is 0.9.5.2 plus the fix), or wait for 0.1.1. Start the game once with a mod package in it.
-2. 0.1.1 before publishing: a match between two PCs in two homes, B5nny's agreement on the engine source, the game patches and the server address, what to do about player names, and the owner's go. The engine source goes into `engine/` first (GPL).
-3. Owner: a licence for our own code (the repository has none). First start from the public release on a clean PC.
+1. Work goes on in version 0.1.2: B5nny and ICEHOUSE are full partners and add their work through pull requests to `main`.
+2. Online: when the server answers again, sign in from this PC, then a match between two homes. Then pack the address and switch Play online on.
+3. Start the game once with a mod package in it. Owner: a licence for our own code; a first start on a clean PC.
 
 Later: Puck Peak's league translation for AHL, junior and European players, and one nightly ratings file from puckpeak.com. Ask ICEHOUSE for their nhl24 build, the mod files behind their unused switches, what the Stats tab should show and a Discord application id, and send them the bugs we corrected (`helper/Fixes.cs`, `Originals.cs`, `Rollback.cs`).
