@@ -5,8 +5,10 @@ What changed in each version, for players.
 ## 0.1.1 (not released yet)
 
 - Fixed: NHL 24 could close with an error while a match was loading.
+- Mod packages (.cimspkg), such as the Center Ice mod: ICEHOUSE finds the newest one in your Downloads folder, checks that it fits your game, puts it in and reads every file back. A newer package goes in the place of the old one, and Take it out puts every file back.
 - Multiplayer, an early test made by B5nny: save a player name once, see the server, press Play online. It has its own copy of the engine, with its own saves and settings, so your normal game stays as it is.
-- A warning before online play when your game has roster edits.
+- A warning before online play when your game has roster edits or a mod package.
+- Updates show on the first page, and a newer launcher puts its newer game engine in place by itself.
 - A report no longer holds your online sign-in, and its logs cover a whole match.
 
 ## 0.1.0

@@ -64,6 +64,24 @@ def test_a_newer_engine_in_the_exe_is_offered(ready, root, engine_zip, tmp_path,
     assert s["main_version"] == "0.9.5.2" and not s["engine_update"] and s["problem"] is None
 
 
+def test_a_newer_engine_goes_in_on_start(ready, root, engine_zip, tmp_path, monkeypatch):
+    inside = tmp_path / "exe"
+    inside.mkdir()
+    shutil.copy(engine_zip, inside / "NHL24-PC-v0.9.5.2-icehouse.zip")
+    before = ready.state()["main_version"]
+    monkeypatch.setattr(sys, "_MEIPASS", str(inside), raising=False)
+    with monkeypatch.context() as m:
+        m.setattr(ready, "_running", lambda: True)
+        ready._renew_engine()                                   # not under a running game
+        assert not ready._job and ready.state()["main_version"] == before != "0.9.5.2"
+    ready._renew_engine()
+    wait(lambda: not ready.state()["job"])
+    s = ready.state()
+    assert s["main_version"] == "0.9.5.2" and not s["engine_update"] and s["problem"] is None
+    ready._renew_engine()                                       # nothing left to do
+    assert not ready._job
+
+
 def test_links_open_only_our_pages(launcher, monkeypatch):
     opened = []
     monkeypatch.setattr(api.webbrowser, "open", opened.append)

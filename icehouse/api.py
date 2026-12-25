@@ -13,7 +13,7 @@ import webbrowser
 import zipfile
 import zlib
 
-from . import __version__, archive, config, controls, dlss5, download, engines, home, install, launch, nvidia, online, pc, report, roster, saves, update, xlsx
+from . import __version__, archive, config, controls, dlss5, download, engines, home, install, launch, mods, nvidia, online, pc, report, roster, saves, update, xlsx
 
 RUNNING = "NHL 24 is running. Close it first."
 BUSY = "Something is still being installed."
@@ -26,6 +26,9 @@ LINKS = {                            # the only pages the launcher opens, in the
     "puckpeak": "https://gg.puckpeak.com",               # leads to the Puck Peak Discord
     "icehouse": "https://discord.gg/CjRw5SpDd2",
 }
+HALF = "A mod package only went in halfway. Press Take it out on Updates first; that puts your files back."
+CHANGING = "ICEHOUSE is changing your game's files. Wait until it is done, or press Cancel on Play first."
+LOOK_S = 20                          # how often to look for mod packages
 WATCH_S = 5                          # how often to look for a missing update in the player's PKG folder
 
 
@@ -82,6 +85,8 @@ class Api:
         self._pc = {}
         self._closed = threading.Event()
         self._played = None              # the name of the engine that the last Play started
+        self._packages = (None, None, [])     # when we looked for mod packages, for which pick, and what was there
+        self._offered = None             # the package that the page asked about
         self._tried = None               # the PKGs that the last install of this session saw
 
     # ---- start and end (not for the page: pywebview leaves names with _ alone)
@@ -98,6 +103,9 @@ class Api:
 
     def _may_close(self):
         """The player closes the window. Not in the middle of a write, and unsaved roster edits are asked about."""
+        if (self._job or {}).get("kind") == "mod":
+            _box(CHANGING, 0x30)
+            return False
         if self._tools.writing:
             _box(WRITING, 0x30)
             return False
@@ -107,10 +115,18 @@ class Api:
     def _look(self):
         self._pc = pc.read()
         update.tidy(self._root)
+        self._renew_engine()
         try:
             self._check()
         except Exception:                # offline: Play never waits for this
             pass
+
+    def _renew_engine(self):
+        """A newer launcher brings a newer engine. It goes in by itself: a fix in it should not wait for one more click."""
+        ours, main = download.packed_engine(), engines.listing(self._root)[0]
+        if ours and main["installed"] and update.number(ours[1]) > update.number(main["version"]):
+            with contextlib.suppress(ValueError):              # the game runs or something is being written: Updates still offers it
+                self._start_job("engine", "Updating the game engine, nhl24pc", self._get_engine)
 
     def _check(self):
         self._own = download.ours()
@@ -200,6 +216,7 @@ class Api:
             "diag": bool(prefs["diag"]), "auto_rosters": bool(prefs["auto_rosters"]), "auto_ratings": bool(prefs["auto_ratings"]),
             "backup": bool(prefs["backup"]), "hide": bool(prefs["hide"]), "stable": bool(prefs["stable"]),
             "backups": backups, "online": {**online.status(self._root), "edited": self._edited()},
+            "mod": self._mod_state(have, engine, prefs),
             "tools": self._tools_state(have), "pc": {**self._pc, "free": pc.free_gb(game)}}
 
     def _runs(self, prefs):
@@ -242,7 +259,7 @@ class Api:
     def _start_job(self, kind, text, work):
         with self._lock:
             self._free()
-            if kind == "install":
+            if kind in ("install", "mod"):
                 self._stop_tools()                 # it reads the files that are about to be replaced
             self._cancel.clear()
             self._problem = None
@@ -262,6 +279,11 @@ class Api:
 
     def _say(self, text, done, total):
         self._job = {**(self._job or {}), "text": text, "done": done, "total": total}
+
+    def _say_fixed(self, text, done, total):
+        """A step that Cancel can't stop: half of it would leave the game broken."""
+        self._say(text, done, total)
+        self._job["fixed"] = True
 
     def _stop_job(self):
         self._cancel.set()
@@ -503,6 +525,126 @@ class Api:
     def play_online(self, yes=False):
         return self.play(yes, True)
 
+    # ---- mod packages (.cimspkg)
+    def _mod_root(self):
+        """Paths in a package start at the folder that holds `game`."""
+        return os.path.dirname(self._game_dir())
+
+    def _mod_state(self, have, engine, prefs):
+        """The package in the game, and the newest one on this PC (or the one the player chose)."""
+        if not have or not have["ready"] or os.path.basename(self._game_dir()).lower() != "game":
+            return None
+        now, root, picked = mods.inside(self._mod_root()), self._mod_root(), prefs.get("mod")
+        when, for_what, found = self._packages
+        if when is None or for_what != picked or time.monotonic() - when > LOOK_S:
+            found = mods.find(os.path.join(os.path.expanduser("~"), "Downloads"))
+            if picked and os.path.isfile(picked):
+                with contextlib.suppress(OSError, install.Problem):
+                    found = [mods.facts(picked)]
+            self._packages = (time.monotonic(), picked, found)
+        new = found[0] if found else None
+        # its own patches of the game only work with the engine that is beside the game
+        beside = engines.find_exe(root)
+        patches = now and any(p.replace("\\", "/").lower() == "user/patches/nhl24.xml" for p in now["files"])
+        other = bool(patches and beside and os.path.normcase(os.path.dirname(engine["exe"])) != os.path.normcase(root))
+        return {"in": now and {k: now[k] for k in ("name", "version", "whole")}, "other_engine": other, "new": new and
+                {**{k: new[k] for k in ("name", "version", "size", "files", "need", "notes")}, "file": os.path.basename(new["file"]),
+                 "same": bool(now and now["whole"] and (now["name"], now["version"]) == (new["name"], new["version"]))}}
+
+    def _mod_ready(self):
+        self._free()
+        have = install.installed(self._game_dir())
+        if not have or not have["ready"]:
+            raise ValueError("NHL 24 1.60 is not installed yet.")
+        if os.path.basename(self._game_dir()).lower() != "game":
+            raise ValueError("A mod package needs the game's folder to be called game.")
+        n = self._tools.unsaved()
+        if n:
+            raise ValueError(f"You have {_edits(n)} not in the game yet. Save or drop them first.")
+
+    def _rosters_out(self):
+        """ICEHOUSE's own "Put back the game's roster", pressed for the player, who has said yes to it."""
+        self._say("Putting back the game's roster", 0, 0)
+        root = self._mod_root()
+        self._tools.start(root)
+        try:
+            self._until(lambda: (self._tools.slice("rail") or {}).get("loaded"), 180)
+            done = []
+            with self._tools.hold():
+                def press():
+                    try:
+                        self._tools.call("undo_saves")
+                        done.append(None)
+                    except ValueError as e:
+                        done.append(e)
+                threading.Thread(target=press, daemon=True).start()
+                self._until(lambda: done or self._tools.slice("question"), 60)
+                question = self._tools.slice("question")
+                if not done and question:
+                    self._tools.call("answer", [question["id"], "yes"])
+                self._until(lambda: done, roster.ANSWER_S)
+            if done[0]:
+                raise done[0]
+        finally:
+            self._stop_tools()
+        if mods.rosters_in(root):
+            raise install.Problem("ICEHOUSE could not put back the game's roster, so the package was left alone. Press Put back the "
+                                  "game's roster on the Roster tab, then try again.")
+
+    def _until(self, ready, seconds):
+        end = time.monotonic() + seconds
+        while not ready():
+            if not self._tools.alive():
+                raise install.Problem(self._tools.text or "ICEHOUSE's roster tools stopped.")
+            if time.monotonic() > end:
+                raise install.Problem("ICEHOUSE's roster tools took too long to answer.")
+            time.sleep(.1)
+
+    @_answer
+    def mod_choose(self):
+        self._free()
+        path = self._pick(f"Mod packages (*{mods.EXT})")
+        if path:
+            mods.facts(path)
+            config.update(self._root, mod=path)
+
+    @_answer
+    def mod_install(self, yes=False):
+        """Put the package in, in place of an older one."""
+        self._mod_ready()
+        if not yes:
+            self._mod_state(install.installed(self._game_dir()), engines.chosen(self._root), config.load(self._root))
+            self._offered = self._packages[2][0] if self._packages[2] else None      # yes is to this one, whatever comes in meanwhile
+        new, root = self._offered, self._mod_root()
+        if not new or not os.path.isfile(new["file"]):
+            raise ValueError(f"There is no mod package ({mods.EXT}) in your Downloads folder. Choose the file.")
+        now, mine = mods.inside(root), mods.rosters_in(root)
+        if not yes:
+            return {"ask": " ".join(filter(None, (
+                f"{new['name']} {new['version']} changes {new['files']} files of your game and takes {new['need'] / 1024 ** 3:.1f} GB.",
+                f"It goes in the place of {now['name']} {now['version']}." if now else "",
+                "Your game is checked first, and what it replaces is kept, so you can take it out again.",
+                "The roster changes you made with ICEHOUSE come off, because the package brings its own rosters." if mine else "")))}
+        self._start_job("mod", "Checking the mod package", lambda: mods.install(root, new["file"], self._rosters_out, self._say, self._cancel))
+
+    @_answer
+    def mod_remove(self, yes=False):
+        self._mod_ready()
+        root = self._mod_root()
+        now = mods.inside(root)
+        if not now:
+            raise ValueError("There is no mod package in this game.")
+        if not yes:
+            return {"ask": f"Every file goes back to what it was before {now['name']}, and is checked."
+                           + (" The roster changes you made with ICEHOUSE come off too." if mods.rosters_in(root) else "")}
+        self._start_job("mod", f"Taking {now['name']} out", lambda: mods.remove(root, self._rosters_out, self._say_fixed))
+
+    @_answer
+    def mod_engine(self):
+        """Play with the engine beside the game, which has the package's own patches of the game."""
+        self._free()
+        engines.add(self._root, self._mod_root())
+
     # ---- playing
     @_answer
     def play(self, yes=False, online_play=False):
@@ -514,6 +656,8 @@ class Api:
             engine = online.prepare(self._root) if online_play else engines.chosen(self._root)
             if not engine["installed"]:
                 raise ValueError(f"{engine['name']} is not there any more. Choose another engine.")
+            if (mods.inside(self._mod_root()) or {"whole": True})["whole"] is False:
+                raise ValueError(HALF)
             user = engines.user_dir(engine)
             if not engine["own"]:
                 os.makedirs(user, exist_ok=True)     # without it nhl24pc uses the shared folder in AppData
@@ -525,6 +669,9 @@ class Api:
             if online_play and self._edited():
                 ask.append("Your game has roster edits. Online play is only tested with the game's own roster, and both players need the same one. "
                            "Put back the game's roster on the Roster tab first.")
+            if online_play and mods.inside(self._mod_root()):
+                ask.append("Your game has a mod package in it. Online play is only tested without one, and both players need the same game files. "
+                           "You can take it out on the Updates tab.")
             if ask and not yes:
                 return {"ask": " ".join(ask) + " Play anyway?"}
             self._stop_tools()                     # the game needs the memory
@@ -572,6 +719,8 @@ class Api:
                 raise ValueError("NHL 24 1.60 is not installed yet.")
             if os.path.basename(self._game_dir()).lower() != "game":
                 raise ValueError("The roster tools need the game's folder to be called game.")
+            if (mods.inside(self._mod_root()) or {"whole": True})["whole"] is False:
+                raise ValueError(HALF)
             self._tools.start(os.path.dirname(self._game_dir()))
 
     @_answer

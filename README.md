@@ -41,6 +41,7 @@ More in [QUICKSTART](QUICKSTART.md).
 - ✅ A check for mistakes before every save, and your own edits stay after a roster update
 - 📈 Player ratings from this week's real NHL games, worked out every Monday if you like
 - 🔄 Rosters and lines compared with NHL.com and the AHL. Utah plays in Arizona's place, and a team left short calls up players from its farm team
+- 📦 Mod packages (.cimspkg), such as the Center Ice mod: put in, updated and taken out on the Updates tab, with every file checked
 - ↩️ **Put back the game's roster** undoes all of it
 
 **Play**

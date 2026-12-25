@@ -8,7 +8,7 @@ import zipfile
 import pytest
 
 from conftest import wait
-from icehouse import config, download, engines, launch, online
+from icehouse import api, config, download, engines, launch, online
 
 PATCH = "<Patch><!-- test --></Patch>"
 
@@ -142,6 +142,13 @@ def test_an_engine_of_the_players_is_never_replaced(root, fake_exe, engine_zip):
 def test_a_launcher_without_the_kit_has_no_online_play(ready, root, engine_zip, monkeypatch):
     monkeypatch.setattr(download, "packed_engine", lambda: (str(engine_zip), "0.9.5.3"))
     assert ready.state()["online"]["installed"] is False
+
+
+def test_a_mod_package_is_asked_about(ready, root, fake_exe, monkeypatch):
+    put_engine(root, fake_exe)
+    ready.online_name("B5nny")
+    monkeypatch.setattr(api.mods, "inside", lambda root: {"name": "Center Ice", "version": "1", "whole": True, "files": []})
+    assert "mod package" in ready.play_online()["ask"]
 
 
 def test_roster_edits_are_asked_about(ready, root, fake_exe, monkeypatch):

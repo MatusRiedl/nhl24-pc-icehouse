@@ -45,7 +45,7 @@ if sys.argv[1] == "draft":
     if git("status", "--porcelain") or git("rev-parse", "@{upstream}") != commit:
         sys.exit("Commit and push first.")
     with open(text, encoding="utf-8") as f:
-        info = {"tag_name": TAG, "target_commitish": commit, "name": f"ICEHOUSE {__version__}", "body": f.read(), "draft": True, "prerelease": False}
+        info = {"tag_name": TAG, "target_commitish": commit, "name": f"NHL 24 Icehouse v{__version__}", "body": f.read(), "draft": True, "prerelease": False}
     r = call("PATCH", mine[0]["url"], info) if mine else call("POST", f"{API}/releases", info)
     for a in r["assets"]:
         call("DELETE", a["url"])

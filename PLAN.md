@@ -35,6 +35,9 @@ The approved plan and the research are in `docs/` on the owner's PC (not in git:
 - Online play is made by B5nny, invited to the repository with write access (2026-12-25). ICEHOUSE (`shutoutmexican30`) is invited with the same access (2026-12-25). `main` takes pull requests with one approval, version tags are the owner's, and releases cannot be changed once published (from the next one on; v0.1.0 is older than that rule).
 - Online play uses the same engine as offline play: B5nny's changes moved into our build as 0.9.5.3, active only with `user/icehouse_online.json`. The launcher installs that engine a second time in `engines/icehouse-online` with its own settings and saves, so offline play is not touched.
 - The next version is 0.1.1, on the branch `release-0.1.1`. It is prepared as a draft and published only when the owner says so.
+- Mod packages (`icehouse/mods.py`) are ICEHOUSE's, from pull request 2, in 0.1.1. They can hold any file beside the game, programs too, so players should only use ones they trust.
+- A newer launcher installs the engine inside it on start, without a click; the launcher itself still asks.
+- A release is called `NHL 24 Icehouse v<version>`, like the first one.
 - A custom roster made in the game hides roster edits: the page says so and can set it aside after a backup.
 
 ## Status (2026-12-25)
@@ -54,7 +57,7 @@ The approved plan and the research are in `docs/` on the owner's PC (not in git:
 | 6g | Owner's list of 24 December: one blink, round loading sign, full screen first, DLSS 5, About, Multiplayer tab | Done. DLSS 5 seen in a match alone, and together with DLSS and 2x frame generation (RTX 5080 only) |
 | 6f | Motion | Done: checked frame by frame on every kind of click in the finished exe |
 | 7 | Release | `v0.1.0` published 2026-12-24 18:35 UTC with one file, `NHL-24-Icehouse.exe` (sha256 8c98209a…). Downloaded without signing in: identical. Set-up of the engine, NVIDIA's files from the server and an exe-to-exe update tried with that exe |
-| 8 | 0.1.1 with B5nny's online play | Draft on GitHub, not published. Launcher merged (99 tests), engine 0.9.5.3 built, Multiplayer tab checked in the packed exe. The exe has no server address, so Play online stays off. The new engine plays a match offline and signs in to a test server on this PC. Versus and two homes are **not tested yet** |
+| 8 | 0.1.1 with B5nny's online play | Draft on GitHub, not published. Launcher merged with ICEHOUSE's mod packages (124 tests), engine 0.9.5.3 built, Multiplayer tab checked in the packed exe. The exe has no server address, so Play online stays off. The new engine plays a match offline and signs in to a test server on this PC. Versus and two homes are **not tested yet** |
 | 8b | Crash while a match loads | **In the public v0.1.0 (engine 0.9.5.2) too.** Seen twice in two tries with one set-up (1080p full screen, no DLSS, Capitals at Rangers); another set-up (DLSS, Vegas at Anaheim) got through. Cause: HajDEO's static patcher read some code from a wrong start and wrote into the middle of an instruction. Fixed in 0.9.5.3 (`src/core/cpu_patches.cpp`); the same match then played. HajDEO's own v0.9.5 has the same code and should hear about it |
 
 **Engine and antivirus.** Microsoft Defender quarantines HajDEO's `NHL24-PC-v0.9.5.zip` as `Trojan:Win32/Suschil!rfn`. Most
@@ -68,7 +71,7 @@ Open: the licence of this repository; replacing Oodle; the European version; PKG
 launcher folders with letters outside the PC's own code page.
 
 ## Next steps
-1. Owner decides: bring the crash fix to players now, as a version without online play (needs no answer from B5nny; its engine is 0.9.5.2 plus the fix), or wait for 0.1.1.
+1. Owner decides: bring the crash fix to players now, as a version without online play (needs no answer from B5nny; its engine is 0.9.5.2 plus the fix), or wait for 0.1.1. Start the game once with a mod package in it.
 2. 0.1.1 before publishing: a match between two PCs in two homes, B5nny's agreement on the engine source, the game patches and the server address, what to do about player names, and the owner's go. The engine source goes into `engine/` first (GPL).
 3. Owner: a licence for our own code (the repository has none). First start from the public release on a clean PC.
 
