@@ -826,6 +826,8 @@ class Api:
             if online_play and mods.inside(self._mod_root()):
                 ask.append("Your game has a mod package in it. Online play is only tested without one, and both players need the same game files. "
                            "You can take it out on the Updates tab.")
+            if online_play and self._pro_kept():
+                ask.append("PS4 Pro mode is on in your game. Online play is only tested without it. You can switch it off on the Graphics tab.")
             if ask and not yes:
                 return {"ask": " ".join(ask) + " Play anyway?"}
             self._stop_tools()                     # the game needs the memory
