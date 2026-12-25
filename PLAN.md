@@ -37,7 +37,7 @@ The approved plan and the research are in `docs/` on the owner's PC (not in git:
 - The next version is 0.1.1, on the branch `release-0.1.1`. It is prepared as a draft and published only when the owner says so.
 - A custom roster made in the game hides roster edits: the page says so and can set it aside after a backup.
 
-## Status (2026-12-24)
+## Status (2026-12-25)
 | # | Milestone | Status |
 |---|---|---|
 | 0 | Repository | Done: `MatusRiedl/nhl24-pc-icehouse`, public since 2026-12-24 |
@@ -54,6 +54,7 @@ The approved plan and the research are in `docs/` on the owner's PC (not in git:
 | 6g | Owner's list of 24 December: one blink, round loading sign, full screen first, DLSS 5, About, Multiplayer tab | Done. DLSS 5 seen in a match alone, and together with DLSS and 2x frame generation (RTX 5080 only) |
 | 6f | Motion | Done: checked frame by frame on every kind of click in the finished exe |
 | 7 | Release | `v0.1.0` published 2026-12-24 18:35 UTC with one file, `NHL-24-Icehouse.exe` (sha256 8c98209a…). Downloaded without signing in: identical. Set-up of the engine, NVIDIA's files from the server and an exe-to-exe update tried with that exe |
+| 8 | 0.1.1 with B5nny's online play | Draft on GitHub, not published. Launcher merged (99 tests), engine 0.9.5.3 built, Multiplayer tab checked in the packed exe. The exe has no server address, so Play online stays off. **The new engine has not been started with the game yet** |
 
 **Engine and antivirus.** Microsoft Defender quarantines HajDEO's `NHL24-PC-v0.9.5.zip` as `Trojan:Win32/Suschil!rfn`. Most
 VirusTotal flags are on its `launcher.exe`, which we don't need. Not proven to be a false alarm. `packaging/build_engine.ps1`
@@ -66,7 +67,8 @@ Open: the licence of this repository; replacing Oodle; the European version; PKG
 launcher folders with letters outside the PC's own code page.
 
 ## Next steps
-1. Owner: add the online-play developer as collaborator, and choose a licence for our own code (the repository has none).
-2. First start from the public release on a clean PC, up to Ready to play.
-3. If wanted: Puck Peak's league translation for AHL, junior and European players, and one nightly ratings file from puckpeak.com.
-4. Ask ICEHOUSE for: their nhl24 build, the mod files behind their unused mod switches, what the Stats tab should show, a Discord application id. Send them the bugs we corrected (listed in `helper/Fixes.cs`, `Originals.cs` and `Rollback.cs`). Gaps: `docs/notes/icehouse-gaps.md`.
+1. 0.1.1: start NHL 24 with engine 0.9.5.3, offline first, then signing in to a test server on this PC. Then refresh the draft (`packaging/release.py draft`).
+2. 0.1.1 before publishing: a match between two PCs in two homes, B5nny's agreement on the engine source, the game patches and the server address, what to do about player names, and the owner's go. The engine source goes into `engine/` first (GPL).
+3. Owner: a licence for our own code (the repository has none). First start from the public release on a clean PC.
+
+Later: Puck Peak's league translation for AHL, junior and European players, and one nightly ratings file from puckpeak.com. Ask ICEHOUSE for their nhl24 build, the mod files behind their unused switches, what the Stats tab should show and a Discord application id, and send them the bugs we corrected (`helper/Fixes.cs`, `Originals.cs`, `Rollback.cs`).
