@@ -2,13 +2,14 @@
 
 One launcher for NHL 24 on PC, by ICEHOUSE, Puck Peak and B5nny: choose the PKG folder, play, edit rosters, later play online. How to make a version: [docs/RELEASING.md](docs/RELEASING.md). What each version brought: [CHANGELOG.md](CHANGELOG.md).
 
-## Where it stands (2026-12-25)
-v0.1.1 is public. Updating from v0.1.0 with one click works. Play online is off, because the exe has no server address: the server did not answer that day.
+## Where it stands (2026-12-27)
+v0.1.2 is public: the Mods tab with the Center Ice mod (1.38 GB from our own server, checked against `mods/latest.json`) and PS4 Pro mode. A period with the mod ran without a crash. Play online is off, because the exe has no address of the online server.
 
 ## Next steps
 1. Online: when B5nny's server answers, sign in, then a match between two homes. Then pack the address and switch Play online on.
-2. Start the game once with a mod package in it.
-3. A licence for our own code (owner), and a first start on a clean PC.
+2. The mod takes 17 GB on the drive. About 10 GB of that looks like leftovers that no index file of the game names: make a package without them and play with it.
+3. Choose parts of the mod, not only gameplay. The parts share the game's big files, so this needs a new tool.
+4. A licence for our own code (owner), and a first start on a clean PC.
 
 Later: replace Oodle, try the European version, Puck Peak's data for AHL, junior and European players. Ask ICEHOUSE for their engine build, the mod files behind their unused switches and what the Stats tab should show. Tell HajDEO about the crash fix (`src/core/cpu_patches.cpp` in our patch) and ICEHOUSE about the bugs corrected in `helper/`.
 
