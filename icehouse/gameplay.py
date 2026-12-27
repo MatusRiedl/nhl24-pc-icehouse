@@ -10,7 +10,8 @@ BOTH = "nhl24-with-mod.xml"
 
 
 def _places(block):
-    return {(line.get("Address") or "").lower() for line in block.iter("Line")}
+    """Which bytes of which version of the game it writes."""
+    return {(block.get("AppVer"), (line.get("Address") or "").lower()) for line in block.iter("Line")}
 
 
 def of(root):
