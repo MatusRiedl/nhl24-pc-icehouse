@@ -13,9 +13,9 @@ from test_mods import CAS, HERE, NEW, TOC, made, package, quiet, sfo, tree, writ
 OTHER, LATE = "game/Data/cas_00.cas", "game-UPDATE/Patch/cas_09.cas"
 
 
-def slim(source, game, target):
+def slim(source, game, target, *more):
     tool = os.path.join(os.path.dirname(HERE), "packaging", "slim_mod.py")
-    done = subprocess.run([sys.executable, tool, source, game, target, "--work", os.path.dirname(target), "--jobs", "2"], capture_output=True, text=True)
+    done = subprocess.run([sys.executable, tool, source, game, target, "--work", os.path.dirname(target), "--jobs", "2", *more], capture_output=True, text=True)
     assert done.returncode == 0, done.stderr
     return str(target)
 
@@ -114,3 +114,18 @@ def test_the_other_kinds_of_change_too(made, tmp_path):  # noqa: F811
     assert config.read_json(os.path.join(made.root, mods.BACKUP, "state.json"))["Status"] == "installed"
     mods.remove(made.root, None, quiet)
     assert tree(made.root) == made.stock
+
+
+def test_a_file_can_be_left_out(big, tmp_path):
+    path = slim(big.old, big.root, str(tmp_path / "less.cimspkg"), "--without", NEW)
+    assert NEW not in {f["Path"].replace("\\", "/") for f in mods.read(path)["Files"]}
+    go(big, path)
+    assert without_backup(big.root) == {k: v for k, v in big.one.items() if k != NEW}
+    mods.remove(big.root, None, quiet)
+    assert tree(big.root) == big.stock
+
+
+@pytest.mark.parametrize("path", [CAS, "game/not there.dll"])
+def test_only_a_file_that_the_package_adds_can_be_left_out(big, tmp_path, path):
+    with pytest.raises(AssertionError, match="is not a file that this package adds"):
+        slim(big.old, big.root, str(tmp_path / "less.cimspkg"), "--without", path)
