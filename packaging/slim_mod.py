@@ -197,10 +197,12 @@ def main(package, root, target, work, jobs):
     say(f"unpacked {sum(n for f in m['Files'] for _, n in f['Ranges']):,} bytes, {total:,} of them differ from the game")
 
     # 2. where they are already
-    stock = []
+    # Never from the program: PS4 Pro mode edits it. Nor from small files that an engine or a tool may have put there
+    stock = {full(name) for f, name in zip(m["Files"], names) if f["Action"] in ("patch", "delete")}
     for top in ("game", "game-UPDATE"):
         for at, _, found in os.walk(os.path.join(root, top)):
-            stock += [os.path.join(at, name) for name in found]
+            stock |= {os.path.join(at, name) for name in found if name.lower().endswith(".cas")}
+    stock = {p for p in stock if os.path.basename(p).lower() != "eboot.bin"}
     stock = [(p, os.path.getsize(p)) for p in sorted(stock) if os.path.getsize(p) >= WINDOW]
     ends = np.cumsum([n for _, n in stock])
     with concurrent.futures.ProcessPoolExecutor(jobs) as pool:
@@ -277,6 +279,9 @@ def main(package, root, target, work, jobs):
             now = start + n
         plain(out, total)
         rest = out.tell()
+    for name, f, mine in zip(names, files, ops):
+        if name.lower().endswith((".bin", ".prx", ".sprx", ".self", ".elf", ".dll", ".exe")):
+            say(f"program: {name}, {f['Action']}, {sum(n for kind, _, _, n in mine if kind == mods.FRESH):,} bytes of it are in the package")
     say(f"{rest:,} bytes are nowhere else; {sum(map(len, ops)):,} steps, copies from {len(sources)} files of the game")
 
     # 3. pack the rest
