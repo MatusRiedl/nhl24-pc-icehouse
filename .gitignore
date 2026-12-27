@@ -24,6 +24,9 @@ __pycache__/
 *.spec
 .claude/
 
+# Other people's programs, kept here for work
+/CenterIceModdingSuite*.exe
+
 # Working notes with paths of one PC
 /docs/notes/
 /docs/plans/
