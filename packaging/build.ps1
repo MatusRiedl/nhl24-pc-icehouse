@@ -12,6 +12,7 @@ if (-not (Test-Path $py)) { python -m venv .venv }
 if ($LASTEXITCODE -ne 0) { throw "could not install the build tools" }
 & $py -m pytest -q
 if ($LASTEXITCODE -ne 0) { throw "tests failed" }
+New-Item -ItemType Directory -Force build | Out-Null
 $web = Join-Path $root 'icehouse\web'
 # ICEHOUSE's roster tools go in as one zip; the launcher unpacks it on first use (icehouse/roster.py)
 $helper = Join-Path $root 'helper\out'
@@ -25,8 +26,11 @@ if ($engine.Count -ne 1) { throw 'Run packaging\build_engine.ps1 first (one engi
 # What online play needs besides the engine (packaging\zip_online.py), when it is there
 $online = Join-Path $root 'build\icehouse-online.zip'
 $more = if (Test-Path $online) { @('--add-data', "$online;.") } else { @() }
+# The address of the server that has the mod packages (icehouse/feed.py), when it is there: one line of text
+$mods = Join-Path $root 'build\mods-server.txt'
+if (Test-Path $mods) { $more += @('--add-data', "$mods;.") }
 & $py -m PyInstaller @more --noconfirm --clean --onefile --noconsole --name 'NHL 24 Icehouse' --icon "$root\packaging\icon.ico" --add-data "$web;icehouse\web" `
     --add-data "$root\build\helper.zip;." --add-data "$root\build\helper.zip.sha256;." --add-data "$($engine[0].FullName);." --add-data "$root\THIRD-PARTY.txt;." --version-file "$root\build\version.txt" `
-    --paths $root --distpath $Dist --workpath build\pyinstaller --specpath build --log-level WARN packaging\icehouse_main.py
+    --paths $root --distpath $Dist --workpath (Join-Path $env:TEMP 'icehouse-pyinstaller') --specpath build --log-level WARN packaging\icehouse_main.py
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed" }
 Get-FileHash $exe | Format-List Hash, Path             # the release is this one file (packaging\release.py)

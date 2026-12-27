@@ -76,7 +76,7 @@ def test_an_earlier_set_up_is_taken_over(ready, root, fake_exe):
     os.makedirs(os.path.join(folder, "user"))
     config.write_json(os.path.join(folder, "user", "icehouse_online.json"), {"username": "Earlier", "account_id": 7, "server": "1.2.3.4"})
     config.write_json(os.path.join(root, "online", "server.json"), {"server": "10.0.0.5", "p2p_port": 3659})
-    assert ready.state()["online"] == {"installed": True, "name": "Earlier", "server": "10.0.0.5", "edited": False, "up": None,
+    assert ready.state()["online"] == {"installed": True, "name": "Earlier", "server": "10.0.0.5", "edited": False, "pro": False, "up": None,
                                        "off": False, "one": False, "now": None}
     assert ready.play_online() == {}
     mine = config.read_json(os.path.join(folder, "user", "icehouse_online.json"))
@@ -263,7 +263,7 @@ def test_the_settings_for_one_online_game(ready, root, main):
     assert config.read_json(path)["Network"] == {"p2p_port": 5}
 
 
-@pytest.mark.parametrize("what", ["down", "off", "nameless", "edited", "mod"])
+@pytest.mark.parametrize("what", ["down", "off", "nameless", "edited", "mod", "pro"])
 def test_play_starts_offline_without_asking(ready, root, main, monkeypatch, what):
     config.write_json(os.path.join(main, "icehouse_online.json"), {"enabled": True, "username": "", "server": "192.0.2.9"})
     if what == "down":
@@ -274,13 +274,25 @@ def test_play_starts_offline_without_asking(ready, root, main, monkeypatch, what
         config.update(root, online_name=None)
     elif what == "edited":
         config.update(root, roster_edited=True)
+    elif what == "pro":
+        monkeypatch.setattr(ready, "_pro_kept", lambda: {"size": "00"})
     else:
         monkeypatch.setattr(api.mods, "inside", lambda root: {"name": "Center Ice", "version": "1", "whole": True, "files": []})
     assert ready.play() == {}
-    assert ready._signed["on"] is False and bool(ready._signed["why"]) == (what in ("down", "edited", "mod"))
+    assert ready._signed["on"] is False and bool(ready._signed["why"]) == (what in ("down", "edited", "mod", "pro"))
     assert config.read_json(os.path.join(main, "icehouse_online.json"))["enabled"] is False
     wait(lambda: ready.state()["last_run"])
     assert ran(main)[3].endswith(os.path.join("patches", "nhl24.xml"))
+
+
+def test_an_offline_start_keeps_the_mods_gameplay(ready, root, main, monkeypatch):
+    mine = os.path.join(main, "patches", "with-mod.xml")
+    config.write_text(mine, PATCH)
+    monkeypatch.setattr(ready, "_mod_patches", lambda engine, prefs: mine)
+    monkeypatch.setattr(online, "reach", lambda root: False)
+    assert ready.play() == {}
+    wait(lambda: ready.state()["last_run"])
+    assert ran(main)[3] == mine
 
 
 def test_an_older_or_another_engine_keeps_play_online(ready, root, main, tmp_path, fake_exe):
@@ -311,3 +323,10 @@ def test_a_testers_launcher_is_not_offered_the_released_one(ready, root, monkeyp
     assert ready._own_update() is None and ready.state()["own_update"] is None
     config.write_json(os.path.join(root, "online", "server.json"), {"server": "192.0.2.7"})
     assert ready._own_update() == "9.9.9"
+
+
+def test_ps4_pro_mode_is_asked_about(ready, root, fake_exe, monkeypatch):
+    put_engine(root, fake_exe)
+    ready.online_name("B5nny")
+    monkeypatch.setattr(ready, "_pro_kept", lambda: {"size": "00"})
+    assert "PS4 Pro mode" in ready.play_online()["ask"]

@@ -24,15 +24,15 @@ __pycache__/
 *.spec
 .claude/
 
+# Other people's programs, kept here for work
+/CenterIceModdingSuite*.exe
+
 # Working notes with paths of one PC
 /docs/notes/
 /docs/plans/
 
 # nhl24pc built from its source
 /engine-build/
-
-# Built from mockup/motion by build.py
-/mockup/motion.html
 
 # The helper: ICEHOUSE files are copied into its build
 /helper/out/

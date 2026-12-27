@@ -126,7 +126,7 @@ def test_other_files_are_refused_in_plain_words(made, tmp_path):
         with pytest.raises(install.Problem, match=word):
             mods.read(str(path))
     with pytest.raises(install.Problem, match="newer"):
-        mods.read(package(str(tmp_path / "f2.cimspkg"), {}, {"game/a": b"1"}, Format=2))
+        mods.read(package(str(tmp_path / "f2.cimspkg"), {}, {"game/a": b"1"}, Format=3))
 
 
 @pytest.mark.parametrize("bad", ["../out.txt", "/etc/x", "C:/x", "game/../../x", "game//x", "user/cims_mod_backup/state.json", "game/.. /x"])
@@ -314,6 +314,7 @@ def done(a):
 
 
 def test_the_updates_tab(page, made, root):
+    wait(lambda: page.state()["mod"]["new"])
     mod = page.state()["mod"]
     assert mod["in"] is None and mod["new"]["name"] == "Test mod" and mod["new"]["file"] == "one.cimspkg" and not mod["new"]["same"]
     assert "changes 5 files" in page.mod_install()["ask"] and mods.inside(made.root) is None
@@ -322,6 +323,7 @@ def test_the_updates_tab(page, made, root):
     mod = page.state()["mod"]
     assert mod["in"] == {"name": "Test mod", "version": "1", "whole": True} and mod["new"]["same"]
     config.update(root, mod=made.p2)
+    wait(lambda: page.state()["mod"]["new"]["version"] == "2")
     assert page.state()["mod"]["new"]["version"] == "2" and "in the place of Test mod 1" in page.mod_install()["ask"]
     assert page.mod_install(True) == {}
     done(page)
@@ -330,15 +332,28 @@ def test_the_updates_tab(page, made, root):
     assert tree(made.root) == made.stock and page.mod_remove() == {"error": "There is no mod package in this game."}
 
 
-def test_the_games_folder_engine_has_the_mods_patches(page, made, root):
+def patches(*blocks):
+    return ('<?xml version="1.0"?><Patch><TitleID><ID>CUSA37933</ID></TitleID>' + "".join(
+        f'<Metadata Name="{name}" isEnabled="true"><PatchList><Line Type="bytes" Address="{at}" Value="{value}"/></PatchList></Metadata>'
+        for name, at, value in blocks) + "</Patch>").encode()
+
+
+def test_the_mods_gameplay_goes_to_our_engine(page, made, root, tmp_path):
+    engine = {"kind": "icehouse", "exe": str(tmp_path / "engine" / "nhl24_new.exe"), "own": False}
+    own = tmp_path / "engine" / "user" / "patches" / "nhl24.xml"
+    prefs = config.load(root)
+    assert not page.state()["mod"]["gameplay"] and page._mod_patches(engine, prefs) is None
     page.mod_install()
     page.mod_install(True)
     done(page)
-    assert not page.state()["mod"]["other_engine"]
-    write(made.root, {"nhl24_new.exe": b"MZ"})
-    assert page.state()["mod"]["other_engine"] and page.mod_engine() == {}
-    s = page.state()
-    assert s["engine"]["exe"] == os.path.join(made.root, "nhl24_new.exe") and not s["mod"]["other_engine"]
+    assert page.state()["mod"]["gameplay"] and page._mod_patches(engine, prefs) is None              # an engine without patches of its own
+    write(str(tmp_path / "engine"), {"nhl24_new.exe": b"MZ", "user/patches/nhl24.xml": patches(("Fix", "0x10", "90"))})
+    assert page._mod_patches(engine, prefs) is None                                                  # this mod's file is no XML: play without it
+    write(made.root, {PUT: patches(("Shots", "0x20", "01"), ("Old fix", "0X10", "91"))})
+    joined = open(page._mod_patches(engine, prefs), encoding="utf-8").read()
+    assert 'Name="Fix"' in joined and 'Name="Shots"' in joined and "Old fix" not in joined and joined.count("<TitleID>") == 1
+    assert own.read_bytes() == patches(("Fix", "0x10", "90"))
+    assert page.set_pref("gameplay", False) == {} and page._mod_patches(engine, config.load(root)) is None
 
 
 def test_half_a_package_keeps_the_game_and_the_tools_closed(page, made, root):

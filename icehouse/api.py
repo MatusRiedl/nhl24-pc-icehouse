@@ -13,7 +13,7 @@ import webbrowser
 import zipfile
 import zlib
 
-from . import __version__, archive, config, controls, dlss5, download, engines, home, install, launch, mods, nvidia, online, pc, report, roster, saves, update, xlsx
+from . import __version__, archive, config, controls, dlss5, download, engines, feed, gameplay, home, install, launch, mods, nvidia, online, pc, pro, report, roster, saves, update, xlsx
 
 RUNNING = "NHL 24 is running. Close it first."
 BUSY = "Something is still being installed."
@@ -22,12 +22,12 @@ LINKS = {                            # the only pages the launcher opens, in the
     "blueline": "https://github.com/MatusRiedl/nhl-legacy-pc-online-blueline",
     "overtime": "https://github.com/MatusRiedl/nhl19-pc-online-overtime",
     "faceoff": "https://github.com/MatusRiedl/nhl27-pc-faceoff",
-    "kofi": "https://ko-fi.com/iksperial",
     "puckpeak": "https://gg.puckpeak.com",               # leads to the Puck Peak Discord
     "icehouse": "https://discord.gg/CjRw5SpDd2",
 }
-HALF = "A mod package only went in halfway. Press Take it out on Updates first; that puts your files back."
+HALF = "A mod package only went in halfway. Press Remove mod on the Mods tab first; that puts your files back."
 CHANGING = "ICEHOUSE is changing your game's files. Wait until it is done, or press Cancel on Play first."
+ONLINE_S = 3600                      # how often to look for a newer mod package online
 LOOK_S = 20                          # how often to look for mod packages
 WATCH_S = 5                          # how often to look for a missing update in the player's PKG folder
 
@@ -88,6 +88,12 @@ class Api:
         self._up = None                  # whether the online server answered last time; None: not asked yet
         self._played = None              # the name of the engine that the last Play started
         self._packages = (None, None, [])     # when we looked for mod packages, for which pick, and what was there
+        self._looking = threading.Lock()
+        self._not_now = set()            # packages that the player put off until the next start
+        self._online = None              # the newest mod package online
+        self._getting = None             # {"text", "done", "total"} while it is downloaded: the game can be played meanwhile
+        self._getting_problem = None
+        self._get_stop = threading.Event()
         self._offered = None             # the package that the page asked about
         self._tried = None               # the PKGs that the last install of this session saw
 
@@ -97,15 +103,17 @@ class Api:
         threading.Thread(target=self._look, daemon=True).start()
         threading.Thread(target=self._watch, daemon=True).start()
         threading.Thread(target=self._auto, daemon=True).start()
+        threading.Thread(target=self._follow_mods, daemon=True).start()
 
     def _finish(self):
         self._closed.set()
+        self._get_stop.set()
         self._stop_job()
         self._tools.stop(roster.ANSWER_S)          # a write that has begun is finished first
 
     def _may_close(self):
         """The player closes the window. Not in the middle of a write, and unsaved roster edits are asked about."""
-        if (self._job or {}).get("kind") == "mod":
+        if (self._job or {}).get("kind") in ("mod", "mod_out"):
             _box(CHANGING, 0x30)
             return False
         if self._tools.writing:
@@ -127,7 +135,7 @@ class Api:
         """A newer launcher brings a newer engine. It goes in by itself: a fix in it should not wait for one more click."""
         ours, main = download.packed_engine(), engines.listing(self._root)[0]
         if ours and main["installed"] and update.number(ours[1]) > update.number(main["version"]):
-            with contextlib.suppress(ValueError):              # the game runs or something is being written: Updates still offers it
+            with contextlib.suppress(ValueError):              # the game runs or something is being written: About still offers it
                 self._start_job("engine", "Updating the game engine, nhl24pc", self._get_engine)
 
     def _check(self):
@@ -157,7 +165,7 @@ class Api:
 
     def _idle(self):
         """Nothing would be lost if the launcher started again now."""
-        return not (self._running() or self._job or self._tools.busy() or self._tools.unsaved())
+        return not (self._running() or self._job or self._getting or self._tools.busy() or self._tools.unsaved())
 
     def _leave(self):
         self._closed.set()
@@ -216,10 +224,11 @@ class Api:
             "last_run": prefs.get("last_run"), "runs": self._runs(prefs), "played": prefs.get("played") or 0,
             "games": self._games(prefs), "priority": self._priority(prefs), "found": self._tools.found(),
             "diag": bool(prefs["diag"]), "auto_rosters": bool(prefs["auto_rosters"]), "auto_ratings": bool(prefs["auto_ratings"]),
+            "ask_mods": bool(prefs["ask_mods"]), "gameplay": bool(prefs["gameplay"]), "mod_get": self._getting, "mod_get_problem": self._getting_problem,
             "backup": bool(prefs["backup"]), "hide": bool(prefs["hide"]), "stable": bool(prefs["stable"]),
-            "backups": backups, "online": {**online.status(self._root), "edited": self._edited(), "up": self._up, "off": bool(prefs["online_off"]),
+            "backups": backups, "online": {**online.status(self._root), "edited": self._edited(), "pro": bool(self._pro_kept()), "up": self._up, "off": bool(prefs["online_off"]),
                                            "one": online.one_play(self._root, engine), "now": self._signed if mine else None},
-            "mod": self._mod_state(have, engine, prefs),
+            "mod": self._mod_state(have, engine, prefs), "pro_size": self._pro_size(),
             "tools": self._tools_state(have), "pc": {**self._pc, "free": pc.free_gb(game)}}
 
     def _runs(self, prefs):
@@ -451,6 +460,8 @@ class Api:
     @_answer
     def check_engine(self):
         self._check()
+        with contextlib.suppress(Exception):               # the engine's news counts, also when the mod packages can't be reached
+            self._online = feed.newest(feed.address(self._root))
 
     @_answer
     def update_launcher(self):
@@ -511,7 +522,7 @@ class Api:
             config.update(self._root, engines=left, engine=None)
 
     # ---- online play
-    def _online(self, engine):
+    def _signs_in(self, engine):
         """(whether the game signs in this time, why not). Play never waits for an answer from the player because of this."""
         if not online.one_play(self._root, engine) or config.load(self._root)["online_off"]:
             return False, None
@@ -521,6 +532,8 @@ class Api:
             return False, "your game has roster edits"
         if mods.inside(self._mod_root()):
             return False, "your game has a mod package in it"
+        if self._pro_kept():
+            return False, "PS4 Pro mode is on"
         self._up = online.reach(self._root)
         if config.load(self._root)["online_always"]:
             return True, None
@@ -562,19 +575,169 @@ class Api:
         now, root, picked = mods.inside(self._mod_root()), self._mod_root(), prefs.get("mod")
         when, for_what, found = self._packages
         if when is None or for_what != picked or time.monotonic() - when > LOOK_S:
-            found = mods.find(os.path.join(os.path.expanduser("~"), "Downloads"))
+            threading.Thread(target=self._scan, args=(picked,), daemon=True).start()     # a sleeping drive takes seconds
+        new = found[0] if found else None
+        online = self._online
+        if online and (new and feed.number(new["version"]) >= feed.number(online["version"]) and new["name"] == online["name"]
+                       or now and now["whole"] and now["name"] == online["name"] and not feed.newer(online, now)):
+            online = None                                  # it is here already
+        return {"in": now and {k: now[k] for k in ("name", "version", "whole")}, "gameplay": bool(gameplay.of(root)), "ask": self._mod_question(now, new, online, prefs),
+                "online": online and {**{k: online[k] for k in ("name", "version", "size", "need", "notes")}, "here": feed.waiting(self._mod_folder(), online)}, "new": new and
+                {**{k: new[k] for k in ("name", "version", "size", "files", "need", "notes", "zip")}, "file": os.path.basename(new["file"]),
+                 "same": bool(now and now["whole"] and (now["name"], now["version"]) == (new["name"], new["version"]))}}
+
+    def _mod_question(self, now, new, online, prefs):
+        """What the pop-up asks: a package that is newer than the one in the game, or the first one. Once for each start, and never
+        again for one that the player skips."""
+        one = online or new
+        if not one or not prefs["ask_mods"] or now and (not now["whole"] or not feed.newer(one, now)) or not feed.number(one["version"]):
+            return None
+        name = f"{one['name']} {one['version']}"
+        if name in self._not_now or name == prefs.get("mod_skip") or self._running() or self._job or self._getting or self._tools.busy():
+            return None
+        how = (f"It is a download of {one['size'] / 1024 ** 3:.1f} GB. You can play meanwhile; it goes in when the game is closed." if online
+               else "It is on this PC already.")
+        return {"id": name, "online": bool(online), "title": f"{name} is here", "text": " ".join(filter(None, (
+            f"You have {now['version']}." if now else "", how, "Your game is checked first, and what the package replaces is kept, so you can take it out again.",
+            "Roster changes you made with ICEHOUSE come off when it goes in.")))}
+
+    @_answer
+    def mod_answer(self, name, answer):
+        """The player's answer to the pop-up: yes, later or skip."""
+        ask = (self.state()["mod"] or {}).get("ask")
+        if not ask or ask["id"] != name:
+            raise ValueError("There is something newer now. Look at the Mods tab.")
+        if answer == "yes" and ask["online"]:
+            return self.mod_get()
+        if answer == "yes":
+            self._mod_ready()
+            return self._put_in(self._packages[2][0], self._mod_root())
+        if answer == "skip":
+            config.update(self._root, mod_skip=name)
+        else:
+            self._not_now.add(name)
+
+    def _scan(self, picked, wait=False):
+        """Look for packages on this PC. One look at a time."""
+        if not self._looking.acquire(blocking=wait):
+            return
+        try:
+            found = {}
+            for folder, depth in [(os.path.join(os.path.expanduser("~"), "Downloads"), mods.DEPTH), *((d, mods.DEPTH) for d in mods.drives())]:
+                for f in mods.find(folder, depth):
+                    found.setdefault(os.path.normcase(f["file"]), f)
+            found = mods.in_order(found.values())
             if picked and os.path.isfile(picked):
                 with contextlib.suppress(OSError, install.Problem):
                     found = [mods.facts(picked)]
             self._packages = (time.monotonic(), picked, found)
-        new = found[0] if found else None
-        # its own patches of the game only work with the engine that is beside the game
-        beside = engines.find_exe(root)
-        patches = now and any(p.replace("\\", "/").lower() == "user/patches/nhl24.xml" for p in now["files"])
-        other = bool(patches and beside and os.path.normcase(os.path.dirname(engine["exe"])) != os.path.normcase(root))
-        return {"in": now and {k: now[k] for k in ("name", "version", "whole")}, "other_engine": other, "new": new and
-                {**{k: new[k] for k in ("name", "version", "size", "files", "need", "notes")}, "file": os.path.basename(new["file"]),
-                 "same": bool(now and now["whole"] and (now["name"], now["version"]) == (new["name"], new["version"]))}}
+        finally:
+            self._looking.release()
+
+    def _mod_folder(self):
+        return os.path.join(self._root, "mods")
+
+    def _follow_mods(self):
+        """While the launcher is open: look for a newer package online now and then; the page asks about it. A download that
+        the player said yes to goes on after a start."""
+        while True:
+            try:
+                self._online = feed.newest(feed.address(self._root))
+                if self._online and config.load(self._root).get("mod_get") == self._online["version"]:
+                    self._get_mod(self._online)
+            except Exception:                              # offline, or a settings file that is busy: the next look may work
+                pass
+            if self._closed.wait(ONLINE_S):
+                return
+
+    def _get_mod(self, package):
+        """Download it, then put it in as soon as nothing else is going on: the player has said yes to both."""
+        with self._lock:
+            if self._getting or self._closed.is_set():
+                return
+            self._get_stop.clear()
+            self._getting_problem = None
+            self._getting = {"text": f"Downloading {package['name']} {package['version']}", "done": 0, "total": package["size"]}
+
+        def say(done, total, full=False):
+            self._getting = {**self._getting, "done": done, "total": total, "full": full}
+
+        def run():
+            try:
+                folder = self._mod_folder()
+                feed.tidy(folder, feed.file_name(package))
+                room = package["size"] - sum(os.path.getsize(os.path.join(folder, n)) for n in (os.listdir(folder) if os.path.isdir(folder) else ()))
+                free = pc.free_gb(self._root)
+                if free is not None and free * 1024 ** 3 < room + mods.SPARE:
+                    raise install.Problem(f"Not enough space on the drive for the download: it needs {room / 1024 ** 3:.1f} GB, {free} GB are free.")
+                path = feed.fetch(folder, package, say, self._get_stop)
+                new = mods.facts(path)
+                self._getting = {"text": "Downloaded. It goes in when the game is closed", "done": 0, "total": 0, "size": package["size"]}
+                while True:
+                    with self._lock:
+                        root = self._mod_root()
+                        free = not (self._running() or self._job or self._tools.busy() or self._tools.unsaved())
+                        if free:
+                            self._mod_ready()
+                            config.update(self._root, mod_get=None)
+                            self._put_in(new, root)
+                            return
+                    if self._get_stop.wait(2):
+                        raise download.Cancelled
+            except download.Cancelled:
+                pass
+            except Exception as e:
+                self._getting_problem = _said(e)
+            finally:
+                self._getting = None
+        threading.Thread(target=run, daemon=True).start()
+
+    def _put_in(self, new, root):
+        """The job. A package that we downloaded or unzipped ourselves is deleted afterwards."""
+        def work():
+            path, folder = new["file"], self._mod_folder()
+            try:
+                if new["zip"]:
+                    path = mods.unzip(path, folder, self._say, self._cancel)
+                mods.install(root, path, self._rosters_out, self._say, self._cancel)
+            finally:
+                if new["zip"] and path != new["file"]:
+                    os.remove(path)
+            if os.path.normcase(os.path.dirname(path)) == os.path.normcase(folder):
+                feed.tidy(folder)
+                if config.load(self._root).get("mod") == new["file"]:
+                    config.update(self._root, mod=None)
+                self._packages = (None, None, [])
+        self._start_job("mod", "Checking the mod package", work)
+
+    @_answer
+    def mod_get(self):
+        """Download the newest package and put it in."""
+        self._mod_ready()
+        if not self._online:
+            raise ValueError("There is no newer mod package online.")
+        config.update(self._root, mod_get=self._online["version"])
+        self._get_mod(self._online)
+
+    @_answer
+    def mod_check(self):
+        """Look online again now."""
+        self._online = feed.newest(feed.address(self._root))
+
+    @_answer
+    def mod_get_stop(self):
+        """What is downloaded stays, and the next download goes on from there."""
+        self._get_stop.set()
+        config.update(self._root, mod_get=None)
+
+    @_answer
+    def mod_get_drop(self):
+        """Cancel: what is downloaded goes too."""
+        self._get_stop.set()
+        config.update(self._root, mod_get=None)
+        self._until(lambda: not self._getting, 30, False)
+        feed.tidy(self._mod_folder())
+        self._getting_problem = None
 
     def _mod_ready(self):
         self._free()
@@ -616,41 +779,43 @@ class Api:
             raise install.Problem("ICEHOUSE could not put back the game's roster, so the package was left alone. Press Put back the "
                                   "game's roster on the Roster tab, then try again.")
 
-    def _until(self, ready, seconds):
+    def _until(self, ready, seconds, tools=True):
         end = time.monotonic() + seconds
         while not ready():
-            if not self._tools.alive():
+            if tools and not self._tools.alive():
                 raise install.Problem(self._tools.text or "ICEHOUSE's roster tools stopped.")
             if time.monotonic() > end:
-                raise install.Problem("ICEHOUSE's roster tools took too long to answer.")
+                raise install.Problem("ICEHOUSE's roster tools took too long to answer." if tools else "The download did not stop. Try again.")
             time.sleep(.1)
 
     @_answer
     def mod_choose(self):
         self._free()
-        path = self._pick(f"Mod packages (*{mods.EXT})")
+        path = self._pick(f"Mod packages (*{mods.EXT};*.zip)")
         if path:
             mods.facts(path)
             config.update(self._root, mod=path)
+            self._scan(path, True)
 
     @_answer
     def mod_install(self, yes=False):
         """Put the package in, in place of an older one."""
         self._mod_ready()
         if not yes:
-            self._mod_state(install.installed(self._game_dir()), engines.chosen(self._root), config.load(self._root))
+            self._scan(config.load(self._root).get("mod"), True)
             self._offered = self._packages[2][0] if self._packages[2] else None      # yes is to this one, whatever comes in meanwhile
         new, root = self._offered, self._mod_root()
         if not new or not os.path.isfile(new["file"]):
-            raise ValueError(f"There is no mod package ({mods.EXT}) in your Downloads folder. Choose the file.")
+            raise ValueError(f"There is no mod package ({mods.EXT}) on this PC. Choose the file.")
         now, mine = mods.inside(root), mods.rosters_in(root)
         if not yes:
             return {"ask": " ".join(filter(None, (
-                f"{new['name']} {new['version']} changes {new['files']} files of your game and takes {new['need'] / 1024 ** 3:.1f} GB.",
+                f"{new['name']} {new['version']} is unzipped first. That takes {new['size'] / 1024 ** 3:.1f} GB until it is in your game." if new["zip"]
+                else f"{new['name']} {new['version']} changes {new['files']} files of your game and takes {new['need'] / 1024 ** 3:.1f} GB.",
                 f"It goes in the place of {now['name']} {now['version']}." if now else "",
                 "Your game is checked first, and what it replaces is kept, so you can take it out again.",
                 "The roster changes you made with ICEHOUSE come off, because the package brings its own rosters." if mine else "")))}
-        self._start_job("mod", "Checking the mod package", lambda: mods.install(root, new["file"], self._rosters_out, self._say, self._cancel))
+        self._put_in(new, root)
 
     @_answer
     def mod_remove(self, yes=False):
@@ -662,13 +827,17 @@ class Api:
         if not yes:
             return {"ask": f"Every file goes back to what it was before {now['name']}, and is checked."
                            + (" The roster changes you made with ICEHOUSE come off too." if mods.rosters_in(root) else "")}
-        self._start_job("mod", f"Taking {now['name']} out", lambda: mods.remove(root, self._rosters_out, self._say_fixed))
+        self._start_job("mod_out", f"Taking {now['name']} out", lambda: mods.remove(root, self._rosters_out, self._say_fixed))
 
-    @_answer
-    def mod_engine(self):
-        """Play with the engine beside the game, which has the package's own patches of the game."""
-        self._free()
-        engines.add(self._root, self._mod_root())
+    def _mod_patches(self, engine, prefs):
+        """The patch file with the mod's gameplay values in it; None: the engine's own."""
+        own, mod = engines.patch_file(engine), gameplay.of(self._mod_root())
+        if not (own and mod and prefs["gameplay"]):
+            return None
+        try:
+            return gameplay.join(own, mod)
+        except (OSError, SyntaxError):                 # a file that can't be read is no reason not to play
+            return None
 
     # ---- playing
     @_answer
@@ -700,20 +869,24 @@ class Api:
                            "Put back the game's roster on the Roster tab first.")
             if online_play and mods.inside(self._mod_root()):
                 ask.append("Your game has a mod package in it. Online play is only tested without one, and both players need the same game files. "
-                           "You can take it out on the Updates tab.")
+                           "You can remove it on the Mods tab.")
+            if online_play and self._pro_kept():
+                ask.append("PS4 Pro mode is on in your game. Online play is only tested without it. You can switch it off on the Graphics tab.")
             if ask and not yes:
                 return {"ask": " ".join(ask) + " Play anyway?"}
             self._stop_tools()                     # the game needs the memory
             prefs, settings = config.load(self._root), engines.config_file(engine)
             if prefs["backup"]:
                 saves.backup(self._root, engine, user)
+            if settings and config.read_engine(settings)["pro"]:     # another copy of the game, or one that was installed again
+                self._pro_on(settings)
             can = self._nvidia(engine, prefs) if settings else None
             if can and config.read_engine(settings)["dlss5"]:         # the folder may have moved since it was turned on
                 config.write_engine(settings, "dlss5_file", dlss5.file(self._root, prefs["dlss5_own"]) or "")
             patch, on, why = None, online_play, None
             if not online_play:
-                on, why = self._online(engine)
-                patch = online.session(self._root, engine) if on else online.offline(self._root, engine)
+                on, why = self._signs_in(engine)
+                patch = online.session(self._root, engine) if on else online.offline(self._root, engine) or self._mod_patches(engine, prefs)
             self._played, self._signed = engine["name"], {"on": on, "why": why}
             self._game.start(engines.command(engine, self._eboot(), patch), engines.environment(engine, config.load(self._root)),
                              self._priority(config.load(self._root)))
@@ -728,7 +901,7 @@ class Api:
             if self._window and not self._closed.is_set():
                 self._window.show()
 
-    # ---- ICEHOUSE's roster tools: tabs Roster, Lines, Ratings and Updates (web/tools talks to them through tool and tools_news)
+    # ---- ICEHOUSE's roster tools: tabs Roster, Lines, Ratings and About (web/tools talks to them through tool and tools_news)
     def _tools_state(self, have):
         """What the page shows in place of a tab that can't open yet: need is game, name, exe, oodle or None."""
         need = None
@@ -872,7 +1045,58 @@ class Api:
                 raise ValueError("Your graphics card or this engine can't do that.")
             if not can["dlss5"]["source"]:
                 return self._start_job("engine", "Getting the DLSS 5 file", lambda: self._get_dlss5(path))
+        if name == "pro":
+            return self._set_pro(path, value)
         config.write_engine(path, name, value)
+
+    def _set_pro(self, path, value):
+        """The switch is in the engine's settings, the fix that keeps the picture is in the game (pro.py): first the game, so that the
+        engine never has it alone. What was there is kept in icehouse.json, one entry for each copy of the game."""
+        if value:
+            self._pro_on(path)
+        else:
+            config.write_engine(path, "pro", False)
+            kept = self._pro_kept()
+            if kept:
+                pro.off(pro.eboot(self._game_dir()), kept)
+                self._keep_pro(None)
+                if config.read_engine(path)["memory"] == pro.MEMORY:
+                    config.write_engine(path, "memory", kept.get("memory", 0))
+
+    def _pro_on(self, path):
+        game = pro.eboot(self._game_dir())
+        now = config.read_engine(path)["memory"]
+        kept, write = pro.on(game, self._pro_size(), self._pro_kept())
+        if now != pro.MEMORY:
+            kept.setdefault("memory", now)
+        self._keep_pro(kept)                       # before the write: a PC that goes off in between can still go back
+        write()
+        if isinstance(now, int) and now < pro.MEMORY:
+            config.write_engine(path, "memory", pro.MEMORY)
+        config.write_engine(path, "pro", True)
+
+    def _pro_size(self):
+        size = config.load(self._root).get("pro_size")
+        return size if size in pro.SIZES else pro.USUAL
+
+    def _pro_kept(self):
+        return (config.load(self._root).get("pro_kept") or {}).get(os.path.normcase(self._game_dir()))
+
+    def _keep_pro(self, kept):
+        all_kept = {**(config.load(self._root).get("pro_kept") or {}), os.path.normcase(self._game_dir()): kept}
+        config.update(self._root, pro_kept={k: v for k, v in all_kept.items() if v} or None)
+
+    @_answer
+    def set_pro_size(self, size):
+        """The size of the picture that the game draws in PS4 Pro mode."""
+        if size not in pro.SIZES:
+            raise ValueError("Unknown setting.")
+        self._free()
+        engine = engines.chosen(self._root)
+        path = engines.config_file(engine)
+        config.update(self._root, pro_size=size)
+        if engine["installed"] and path and config.read_engine(path)["pro"]:
+            self._pro_on(path)
 
     def _nvidia(self, engine, prefs=None):
         """What the graphics card and this engine can do; None when the engine has none of it."""

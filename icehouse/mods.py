@@ -4,16 +4,22 @@ A package holds only what differs from the game's own files: byte ranges for the
 checked before anything is written, what gets replaced is kept in user\\cims_mod_backup, and every file is read back. That folder
 has the same form as the one CIMS-Mod-Installer.exe makes, so either program can take out what the other put in.
 
-Layout: magic | one raw deflate stream per file | file list as JSON | its length (8 bytes) | magic. Paths are relative to the folder
-that holds `game`."""
+Layout: magic | the data | file list as JSON | its length (8 bytes) | magic. Paths are relative to the folder that holds `game`.
+Format 1, from ICEHOUSE's packager: the data is one raw deflate stream per file. Format 2, made from it by packaging/slim_mod.py: data
+that is in the player's own game, or earlier in the package, is copied from there, and only the rest is in the package (_Slim)."""
+import bisect
 import concurrent.futures
+import contextlib
 import datetime
 import hashlib
 import json
+import lzma
 import os
+import re
 import shutil
 import struct
 import threading
+import zipfile
 import zlib
 
 from . import config
@@ -27,6 +33,9 @@ ACTIONS = ("patch", "add", "put", "delete")
 PIECE = 4 * 1024 * 1024
 SPARE = 256 * 1024 * 1024
 MAX_LIST = 256 * 1024 * 1024
+OP = struct.Struct("<BHQI")                 # format 2: where the next bytes come from, which file, from where in it, how many
+FRESH, STOCK, DONE = 0, 1, 2                # in the package; in the game as it was; in a file that the package has written already
+UNPACK_MEMORY = 1024 ** 3                   # the most that unpacking format 2 may take
 DEPTH = 2                                   # how many folders down packages are looked for
 INCOMPLETE = "The mod package is incomplete. Download it again."
 
@@ -45,12 +54,16 @@ def _whole(n):
 
 
 def _check_file(f, size):
-    """One entry of the list makes sense and lies inside the package."""
+    """One entry of the list makes sense and lies inside the package. `size` is None for format 2, which has no data of one file."""
     path, action = f.get("Path"), f.get("Action")
     _relative(path)
     if action not in ACTIONS:
         raise Problem(f"This mod package wants to \"{action}\" {path}. ICEHOUSE doesn't know that; it may need a newer ICEHOUSE.")
-    if not all(_whole(f.get(k)) for k in ("StockSize", "ModSize", "BlobOffset", "BlobLength")) or f["BlobOffset"] + f["BlobLength"] > size:
+    if not all(_whole(f.get(k)) for k in ("StockSize", "ModSize")):
+        raise Problem(INCOMPLETE)
+    if size is not None and (not all(_whole(f.get(k)) for k in ("BlobOffset", "BlobLength")) or f["BlobOffset"] + f["BlobLength"] > size):
+        raise Problem(INCOMPLETE)
+    if size is None and (not _whole(f.get("Ops")) or action == "patch" and not f.get("KeepSha256")):
         raise Problem(INCOMPLETE)
     at = 0
     for r in f.get("Ranges") or []:
@@ -69,7 +82,7 @@ def read(path):
         if head[:4] == b"\x7fCNT":
             raise Problem("This is a PS4 game or update, not a mod package. ICEHOUSE installs those from your PKG folder.")
         if head[:2] == b"PK":
-            raise Problem(f"This is a zip. Unzip it first, then choose the {EXT} file in it.")
+            raise Problem(f"This is a zip without a {EXT} file in it.")
         if head != MAGIC:
             raise Problem(f"This isn't a mod package ({EXT}).")
         if size < 32:
@@ -82,15 +95,30 @@ def read(path):
         try:
             m = json.loads(f.read(length).decode("utf-8-sig"))
             files = m["Files"]
-            if m.get("Format") != 1:
+            if m.get("Format") not in (1, 2):
                 raise Problem("This mod package is of a newer kind than this ICEHOUSE knows. Update ICEHOUSE first.")
             for one in files:
-                _check_file(one, size - 16 - length)
+                _check_file(one, size - 16 - length if m["Format"] == 1 else None)
+            if m["Format"] == 2:
+                _check_slim(m, size - 16 - length)
             if not files or len({one["Path"].replace("/", "\\").lower() for one in files}) != len(files):
                 raise Problem(INCOMPLETE)
         except (ValueError, KeyError, TypeError, AttributeError):
             raise Problem(INCOMPLETE) from None
     return m
+
+
+def _check_slim(m, size):
+    """What format 2 has besides its files: the packed streams, and the files of the game that it copies from."""
+    for one in [*m["Streams"], m["OpList"]]:
+        if not all(_whole(one[k]) for k in ("Offset", "Length", "Size")) or one["Offset"] + one["Length"] > size:
+            raise Problem(INCOMPLETE)
+    if m["OpList"]["Size"] != OP.size * sum(f["Ops"] for f in m["Files"]) or m["OpList"]["Size"] > MAX_LIST:
+        raise Problem(INCOMPLETE)
+    for one in m["Sources"]:
+        _relative(one["Path"])
+        if not one["Sha256"] or not one["UsedSha256"]:
+            raise Problem(INCOMPLETE)
 
 
 def _saved(f, size):
@@ -113,14 +141,64 @@ _facts = {}                                 # (path, size, time) -> what the pag
 _inside = {}                                # the same for the package in the game
 
 
+def _zipped(path):
+    """The largest package in a zip, or None."""
+    try:
+        with zipfile.ZipFile(path) as z:
+            return max((i for i in z.infolist() if i.filename.lower().endswith(EXT)), key=lambda i: i.file_size, default=None)
+    except (OSError, zipfile.BadZipFile, ValueError, NotImplementedError):
+        return None
+
+
+def unzip(path, folder, say, stop):
+    """The package out of a zip, into this folder. Its list is at its end, so it has to be whole before anything can be read."""
+    one = _zipped(path)
+    if not one:
+        raise Problem(f"There is no {EXT} file in this zip.")
+    os.makedirs(folder, exist_ok=True)
+    free = shutil.disk_usage(folder).free
+    if free < one.file_size + SPARE:
+        raise Problem(f"Not enough space on the drive: unzipping the package needs {_gb(one.file_size + SPARE)}, {_gb(free)} are free.")
+    out = os.path.join(folder, "from zip" + EXT)
+    count = _Count(say, "Unzipping the package", one.file_size)
+    try:
+        with zipfile.ZipFile(path) as z, z.open(one) as src, open(out, "wb") as dst:
+            while data := src.read(PIECE):
+                if stop.is_set():
+                    raise Cancelled
+                dst.write(data)
+                count(len(data))
+    except BaseException as e:
+        if os.path.exists(out):
+            os.remove(out)
+        if isinstance(e, (zipfile.BadZipFile, zlib.error, EOFError)):
+            raise Problem("The zip is damaged. Download it again.") from e
+        raise
+    return out
+
+
 def facts(path):
+    """What the page shows of a package, or of a zip with one in it (of that only what its name says)."""
     at = os.stat(path)
     key = (path, at.st_size, at.st_mtime_ns)
+    if key not in _facts and path.lower().endswith(".zip"):
+        one = _zipped(path)
+        if one:
+            stem = one.filename.replace("\\", "/").split("/")[-1][:-len(EXT)]
+            m = re.fullmatch(r"(.*?)[ _-]*v?(\d[\d.]*)", stem)
+            version = m[2].strip(".") if m and m[1] else ""
+            dated = re.fullmatch(r"(\d{4})\.(\d\d?)\.(\d\d?)", version)
+            _facts[key] = {"file": path, "name": m[1] if version else stem, "version": version, "size": one.file_size, "zip": True, "notes": "",
+                           "created": "{}-{:0>2}-{:0>2}".format(*dated.groups()) if dated else "", "requires": "", "files": 0, "need": 0}
+        else:
+            _facts[key] = None
+    if key in _facts and _facts[key] is None:
+        raise Problem(f"There is no {EXT} file in this zip.")
     if key not in _facts:
         m = read(path)
         _facts[key] = {"file": path, "name": str(m.get("Name") or "Mod"), "version": str(m.get("Version") or ""), "size": at.st_size,
                        "created": str(m.get("Created") or ""), "notes": str(m.get("Notes") or ""), "requires": str(m.get("Requires") or ""),
-                       "files": len(m["Files"]), "need": need(m)}
+                       "files": len(m["Files"]), "need": need(m), "zip": False}
     return _facts[key]
 
 
@@ -135,7 +213,7 @@ def find(folder, depth=DEPTH):
                     if e.is_dir(follow_symlinks=False):
                         if deep < depth:
                             todo.append((e.path, deep + 1))
-                    elif e.name.lower().endswith(EXT):
+                    elif e.name.lower().endswith((EXT, ".zip")):
                         out.append(e.path)
         except OSError:
             continue
@@ -145,7 +223,21 @@ def find(folder, depth=DEPTH):
             good.append(facts(path))
         except (OSError, Problem):
             continue
-    return sorted(good, key=lambda f: (_date(f["created"]), f["version"]), reverse=True)
+    return in_order(good)
+
+
+def in_order(packages):
+    """The newest first; of the same one, a package before a zip."""
+    return sorted(packages, key=lambda f: (_date(f["created"]).date(), f["version"], not f["zip"]), reverse=True)
+
+
+def drives():
+    """The PC's own drives."""
+    if os.name != "nt":
+        return []
+    import ctypes
+    k32 = ctypes.windll.kernel32
+    return [f"{c}:\\" for i, c in enumerate("ABCDEFGHIJKLMNOPQRSTUVWXYZ") if k32.GetLogicalDrives() >> i & 1 and k32.GetDriveTypeW(f"{c}:\\") == 3]
 
 
 def _date(text):
@@ -273,13 +365,13 @@ def _each(jobs, stop):
             raise
 
 
-def _fits(root, package, files, before, say, stop):
+def _fits(root, package, m, before, say, stop):
     """-> (what can't be right, {path: (size, hash)} of files that are not the game's own but come out right all the same).
 
     A file that something else changed is fine when the package writes over every place that differs: roster tools leave data they no
     longer use at the end of the big files, for one. The sum of the finished file, worked out before anything is written, tells.
     `before` has the paths that the package now in the game puts back: those can only be looked at once it is out."""
-    wrong, jobs, total = [], [], 0
+    files, wrong, jobs, total = m["Files"], [], [], 0
     for f in files:
         path = os.path.join(root, _relative(f["Path"]))
         if f["Action"] in ("put", "add") or f["Path"].replace("/", "\\").lower() in before:
@@ -290,13 +382,26 @@ def _fits(root, package, files, before, say, stop):
             continue
         jobs.append((f, path))
         total += os.path.getsize(path)
+    listed = {f["Path"].replace("/", "\\").lower() for f, _ in jobs}
+    sources = [(s, os.path.join(root, _relative(s["Path"]))) for s in m.get("Sources") or [] if s["Path"].replace("/", "\\").lower() not in before]
+    wrong += [(s["Path"], "missing") for s, path in sources if not os.path.isfile(path) and (s["Path"], "missing") not in wrong]
     if wrong:
         return wrong, {}
+    more = [(s, path) for s, path in sources if s["Path"].replace("/", "\\").lower() not in listed]
+    total += sum(os.path.getsize(path) for _, path in more)
     count = _Count(say, "Checking your game's files", total)
-    found = _each([(f["Path"], lambda p=path: _hash(p, seen=count, stop=stop)) for f, path in jobs], stop)
+    found = _each([(f["Path"], lambda p=path: _hash(p, seen=count, stop=stop)) for f, path in jobs + more], stop)
+    if m["Format"] == 2:
+        hashes = {name.replace("/", "\\").lower(): h for name, h in found.items()}
+        changed = {s["Path"]: path for s, path in sources if hashes[s["Path"].replace("/", "\\").lower()] != s["Sha256"].upper()}
+        used = _used(package, m, changed, stop) if changed else {}
+        wrong = [(s["Path"], "changed by something else") for s, _ in sources if s["Path"] in changed and used[s["Path"]] != s["UsedSha256"].upper()]
+        if wrong:
+            return wrong, {}
     odd = [(f, path) for f, path in jobs if found[f["Path"]] != f["StockSha256"].upper()]
     count = _Count(say, "Checking the files that something else changed", sum(f["ModSize"] for f, _ in odd))
-    after = _each([(f["Path"], lambda f=f, p=path: f["Action"] == "delete" or _outcome(package, f, p, count, stop) == f["ModSha256"].upper())
+    after = _each([(f["Path"], lambda f=f, p=path: f["Action"] == "delete" or (
+        _outcome(package, f, p, count, stop) == f["ModSha256"].upper() if m["Format"] == 1 else _kept(f, p, count, stop) == f["KeepSha256"].upper()))
                    for f, path in odd], stop)
     return ([(f["Path"], "changed by something else") for f, _ in odd if not after[f["Path"]]],
             {f["Path"]: (os.path.getsize(path), found[f["Path"]]) for f, path in odd})
@@ -323,6 +428,57 @@ def _outcome(package, f, path, count, stop):
     return h.hexdigest().upper()
 
 
+def _kept(f, path, count, stop):
+    """The hash of what a patch leaves alone in this file. When that is right, so is the file with the package in it."""
+    h, at = hashlib.sha256(), 0
+    with open(path, "rb") as now:
+        for start, n in [*(f.get("Ranges") or []), (f["ModSize"], 0)]:
+            now.seek(at)
+            while at < start:
+                if stop.is_set():
+                    raise Cancelled
+                data = now.read(min(PIECE, start - at))
+                if not data:
+                    return None
+                h.update(data)
+                count(len(data))
+                at += len(data)
+            at = start + n
+    return h.hexdigest().upper()
+
+
+def _used(package, m, paths, stop):
+    """{path: hash} of only the places that a package copies from, in the order of the file: {path in the package: path on the drive}."""
+    names, places = [s["Path"] for s in m["Sources"]], {}
+    for kind, which, at, n in OP.iter_unpack(_op_list(package, m)):
+        if kind == STOCK and names[which] in paths:
+            places.setdefault(names[which], []).append((at, at + n))
+    out = {}
+    for name, path in paths.items():
+        h = hashlib.sha256()
+        with open(path, "rb") as f:
+            for a, b in joined(places.get(name, [])):
+                f.seek(a)
+                while a < b and (data := f.read(min(PIECE, b - a))):
+                    if stop.is_set():
+                        raise Cancelled
+                    h.update(data)
+                    a += len(data)
+        out[name] = h.hexdigest().upper()
+    return out
+
+
+def joined(places):
+    """[(from, to)] in order, with those that touch or overlap as one."""
+    out = []
+    for a, b in sorted(places):
+        if out and a <= out[-1][1]:
+            out[-1][1] = max(out[-1][1], b)
+        else:
+            out.append([a, b])
+    return out
+
+
 def _no_fit(m, wrong, done="Nothing was changed."):
     names = ", ".join(f"{path} ({why})" for path, why in wrong[:4])
     return Problem(f"{m.get('Name')} doesn't fit your game: {len(wrong)} of the files it changes would not work afterwards. {names}"
@@ -339,7 +495,7 @@ def _copy(src, dst, n):
         n -= len(data)
 
 
-def _own(path):
+def own(path):
     """A file that is linked into another copy of the game gets its own bytes first, so only this game changes."""
     if os.path.isfile(path) and os.stat(path).st_nlink > 1:
         shutil.copy2(path, path + ".own")
@@ -355,7 +511,7 @@ class _Blob:
     """Reads one file's deflate stream out of the package."""
 
     def __init__(self, package, offset, length):
-        self.f, self.left, self.z = package, length, zlib.decompressobj(-15)
+        self.f, self.left, self.z, self.flush = package, length, zlib.decompressobj(-15), None
         package.seek(offset)
 
     def read(self, n):
@@ -374,10 +530,114 @@ class _Blob:
                 return out
 
 
-def _write(root, package, f, stop, count):
-    path, blob = os.path.join(root, _relative(f["Path"])), _Blob(package, f["BlobOffset"], f["BlobLength"])
+def _op_list(package, m):
+    with open(package, "rb") as f:
+        f.seek(m["OpList"]["Offset"])
+        try:
+            data = lzma.decompress(f.read(m["OpList"]["Length"]), memlimit=UNPACK_MEMORY)
+        except lzma.LZMAError:
+            raise Problem(INCOMPLETE) from None
+    if len(data) != m["OpList"]["Size"]:
+        raise Problem(INCOMPLETE)
+    return data
+
+
+class _Slim:
+    """Reads the files of a format 2 package, one after another in the order of its list, while they go into the game. What it copies from
+    the game is read as it was before the package: from what was kept of it once its place has been written over."""
+
+    def __init__(self, root, path, m, entries, kept):
+        self.root, self.m, self.entries, self.kept = root, m, entries, kept
+        self.package = open(path, "rb")
+        self.ops, self.streams, self.open = OP.iter_unpack(_op_list(path, m)), iter(m["Streams"]), {}
+        self.z, self.left, self.saved, self.seen = None, 0, {}, 0
+
+    def close(self):
+        self.package.close()
+        for f in self.open.values():
+            f.close()
+        self.open = {}
+
+    def begin(self, f):
+        """The next file of the list. Nothing may hold it open: it can be replaced or deleted now."""
+        self.release(f["Path"])
+        self.todo, self.op, self.flush = f["Ops"], None, lambda: None
+
+    def release(self, name):
+        if held := self.open.pop(name.replace("/", "\\").lower(), None):
+            held.close()
+
+    def _file(self, name):
+        key = name.replace("/", "\\").lower()
+        if key not in self.open:
+            self.open[key] = open(os.path.join(self.root, _relative(name)), "rb", buffering=0)
+        return self.open[key]
+
+    def _fresh(self, n):
+        while True:
+            if self.z is None:
+                s = next(self.streams, None)
+                if s is None:
+                    return b""
+                self.package.seek(s["Offset"])
+                self.left, self.z = s["Length"], lzma.LZMADecompressor(memlimit=UNPACK_MEMORY)
+            data = b""
+            if self.z.needs_input:
+                data = self.package.read(min(PIECE, self.left))
+                self.left -= len(data)
+                if not data:
+                    return b""
+            out = self.z.decompress(data, n)
+            if self.z.eof:
+                self.z = None
+            if out:
+                return out
+
+    def _stock(self, name, at, n):
+        """Up to n bytes of a file as it was before the package."""
+        for e in self.entries[self.seen:]:
+            self.saved[e["Path"].replace("/", "\\").lower()] = ([s[0] for s in e["Saved"]], e["Saved"])
+            self.seen += 1
+        starts, saved = self.saved.get(name.replace("/", "\\").lower(), ((), ()))
+        i = bisect.bisect_right(starts, at) - 1
+        if i >= 0 and at < saved[i][0] + saved[i][1]:
+            start, size, where = saved[i]
+            self.kept.seek(where + at - start)
+            return self.kept.read(min(n, start + size - at))
+        return self._live(name, at, min(n, starts[i + 1] - at) if i + 1 < len(starts) else n)
+
+    def _live(self, name, at, n):
+        f = self._file(name)
+        f.seek(at)
+        return f.read(n)
+
+    def read(self, n):
+        """Up to n of the next bytes of this file; nothing at its end or when something is missing."""
+        while self.op is None or not self.op[3]:
+            if not self.todo:
+                return b""
+            self.op, self.todo = next(self.ops), self.todo - 1
+        kind, which, at, left = self.op
+        n = min(n, left)
+        try:
+            if kind == FRESH:
+                data = self._fresh(n)
+            elif kind == STOCK:
+                data = self._stock(self.m["Sources"][which]["Path"], at, n)
+            else:
+                self.flush()                               # it may copy from what was written a moment ago
+                data = self._live(self.m["Files"][which]["Path"], at, n)
+        except (lzma.LZMAError, IndexError):
+            raise Problem(INCOMPLETE) from None
+        self.op = (kind, which, at + len(data), left - len(data))
+        return data
+
+
+def _write(root, blob, f, stop, count):
+    path = os.path.join(root, _relative(f["Path"]))
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, {"add": "wb", "put": "wb"}.get(f["Action"], "r+b")) as out:
+        blob.flush = out.flush
         for at, n in f.get("Ranges") or []:
             out.seek(at)
             while n > 0:
@@ -401,7 +661,7 @@ def install(root, path, take_rosters_out, say, stop):
     rosters, files, done = rosters_in(root), m["Files"], []
     if rosters or old:                                     # first what can be told without losing them
         skip = before | (_roster_files(root) if rosters else set())
-        wrong, _ = _fits(root, path, files, skip, say, stop)
+        wrong, _ = _fits(root, path, m, skip, say, stop)
         if wrong:
             raise _no_fit(m, wrong)
     room = sum(max(0, f["ModSize"] - now) + (now if f["Action"] in ("put", "add") else sum(n for _, n in _saved(f, now)))
@@ -415,7 +675,7 @@ def install(root, path, take_rosters_out, say, stop):
     if old:
         remove(root, None, say)
         done.append(f"{old.get('Name')} {old.get('Version')} was taken out.")
-    wrong, odd = _fits(root, path, files, set(), say, stop)
+    wrong, odd = _fits(root, path, m, set(), say, stop)
     if wrong:
         raise _no_fit(m, wrong, " ".join(done) or "Nothing was changed.")
     _forget_rosters(root)
@@ -439,13 +699,16 @@ def _put_in(root, path, m, odd, say, stop):
     config.write_json(_state_file(root), state)
     try:
         count = _Count(say, f"Putting {state['Name']} in your game", sum(n for f in files for _, n in f.get("Ranges") or []))
-        with open(path, "rb") as package, open(os.path.join(root, BACKUP, "data.bin"), "wb") as kept:
+        with open(path, "rb") as package, open(os.path.join(root, BACKUP, "data.bin"), "w+b") as kept, \
+                contextlib.closing(_Slim(root, path, m, state["Entries"], kept)) if m["Format"] == 2 else contextlib.nullcontext() as slim:
             for f in files:
                 if stop.is_set():
                     raise Cancelled
                 target = os.path.join(root, _relative(f["Path"]))
                 if f["Action"] == "delete" and not os.path.isfile(target):
                     continue
+                if slim:
+                    slim.begin(f)
                 size, was = odd.get(f["Path"], (f["StockSize"], f.get("StockSha256")))
                 e = {"Path": f["Path"], "Action": f["Action"], "StockSize": size, "StockSha256": was, "Saved": []}
                 parts = _saved(f, size) if f["Action"] in ("patch", "delete") else []
@@ -457,6 +720,7 @@ def _put_in(root, path, m, odd, say, stop):
                     else:
                         e["Action"] = "add"
                 if parts:
+                    kept.seek(0, os.SEEK_END)              # copying from it moved the place
                     with open(target, "rb") as src:
                         for at, n in parts:
                             e["Saved"].append([at, n, kept.tell()])
@@ -468,8 +732,8 @@ def _put_in(root, path, m, odd, say, stop):
                 if f["Action"] == "delete":
                     os.remove(target)
                     continue
-                _own(target)
-                _write(root, package, f, stop, count)
+                own(target)
+                _write(root, slim or _Blob(package, f["BlobOffset"], f["BlobLength"]), f, stop, count)
         there = [f for f in files if f["Action"] != "delete"]
         count = _Count(say, "Reading every file back", sum(f["ModSize"] for f in there))
         found = _each([(f["Path"], lambda p=os.path.join(root, _relative(f["Path"])): _hash(p, seen=count, stop=stop)) for f in there], stop)
@@ -482,7 +746,7 @@ def _put_in(root, path, m, odd, say, stop):
             remove(root, None, say)
         except Exception as again:
             raise Problem(f"The package did not go in ({str(e) or 'stopped'}), and your files could not all be put back ({again}). "
-                          "Press Take it out on Updates before you play.") from e
+                          "Press Remove mod on the Mods tab before you play.") from e
         if isinstance(e, Problem):
             raise Problem(f"{e} Your game's files were put back.") from e
         raise
@@ -508,7 +772,7 @@ def remove(root, take_rosters_out, say):
                 if os.path.exists(path):
                     os.remove(path)
                 continue
-            _own(path)
+            own(path)
             os.makedirs(os.path.dirname(path), exist_ok=True)
             with open(path, "r+b" if os.path.exists(path) else "w+b") as out:
                 for at, n, where in e.get("Saved") or []:
