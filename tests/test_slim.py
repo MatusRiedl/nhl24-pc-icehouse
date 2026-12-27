@@ -8,7 +8,7 @@ import pytest
 
 pytest.importorskip("numpy")
 from icehouse import config, install, mods  # noqa: E402
-from test_mods import CAS, HERE, NEW, TOC, made, package, quiet, sfo, tree, write  # noqa: E402,F401
+from test_mods import CAS, HERE, NEW, PUT, TOC, made, package, quiet, sfo, tree, write  # noqa: E402,F401
 
 OTHER, LATE = "game/Data/cas_00.cas", "game-UPDATE/Patch/cas_09.cas"
 
@@ -116,16 +116,11 @@ def test_the_other_kinds_of_change_too(made, tmp_path):  # noqa: F811
     assert tree(made.root) == made.stock
 
 
-def test_a_file_can_be_left_out(big, tmp_path):
-    path = slim(big.old, big.root, str(tmp_path / "less.cimspkg"), "--without", NEW)
-    assert NEW not in {f["Path"].replace("\\", "/") for f in mods.read(path)["Files"]}
-    go(big, path)
-    assert without_backup(big.root) == {k: v for k, v in big.one.items() if k != NEW}
+def test_only_the_game_and_the_gameplay_patches(big, tmp_path):
+    game = {**big.one, PUT: b"patches"}
+    beside = {"nhl24_new.exe": b"engine", "tools/setup.ps1": b"script", "user/launcher_settings.json": b"{}"}
+    old = package(str(tmp_path / "all.cimspkg"), big.stock, {**game, **beside}, puts=(PUT, *beside))
+    go(big, slim(old, big.root, str(tmp_path / "game.cimspkg"), "--only-game"))
+    assert without_backup(big.root) == game
     mods.remove(big.root, None, quiet)
     assert tree(big.root) == big.stock
-
-
-@pytest.mark.parametrize("path", [CAS, "game/not there.dll"])
-def test_only_a_file_that_the_package_adds_can_be_left_out(big, tmp_path, path):
-    with pytest.raises(AssertionError, match="is not a file that this package adds"):
-        slim(big.old, big.root, str(tmp_path / "less.cimspkg"), "--without", path)

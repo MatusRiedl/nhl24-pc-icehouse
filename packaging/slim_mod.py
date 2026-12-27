@@ -1,12 +1,12 @@
 """Make a mod package (.cimspkg) much smaller, without changing one byte of what it puts in the game (format 2, icehouse/mods.py).
     python packaging/slim_mod.py <package.cimspkg> <folder that holds the unmodified `game`> <new.cimspkg> [--work <folder>] [--jobs 4]
-        [--without <path in the package>]...
+        [--only-game]
 
 1. What a patch writes although the game has it there already is left out.
 2. What is anywhere else in the game's own files, or earlier in the package, is copied from there by the player's launcher.
 3. The rest is packed with LZMA.
 
---without leaves out a file that the package adds, such as a program that we may not give out. Every other file stays the same.
+--only-game keeps the files of the game and the gameplay patches (KEEP). The programs, tools and scripts beside them are left out.
 
 Needs numpy (only here, not in the launcher), and free space in the work folder for the unpacked package. The game is only read."""
 import argparse
@@ -32,6 +32,7 @@ STEP = 4 * 1024 * 1024
 MOST = 1 << 30
 BLOCK, DICTIONARY = 1 << 30, 256 * 1024 * 1024
 U = np.uint64
+KEEP = ("game/", "game-update/", "user/patches/nhl24.xml")   # what --only-game keeps
 
 
 def powers(base, n):
@@ -167,16 +168,14 @@ def pack(path, start, size):
     return out.name
 
 
-def main(package, root, target, work, jobs, without=()):
+def main(package, root, target, work, jobs, only_game=False):
     m = mods.read(package)
     if m["Format"] != 1:
         sys.exit("This package is small already.")
-    for path in without:
-        gone = [f for f in m["Files"] if f["Path"].replace("\\", "/") == path.replace("\\", "/")]
-        if not gone or gone[0]["Action"] not in ("add", "put"):
-            sys.exit(f"{path} is not a file that this package adds.")
-        m["Files"].remove(gone[0])
-        say(f"left out: {gone[0]['Path']}, {gone[0]['ModSize']:,} bytes")
+    if only_game:
+        kept = [f for f in m["Files"] if f["Path"].replace("\\", "/").lower().startswith(KEEP)]
+        say(f"left out: {len(m['Files']) - len(kept)} files that are not the game's")
+        m["Files"] = kept
     names = [f["Path"].replace("\\", "/") for f in m["Files"]]
     full = lambda name: os.path.join(root, *name.split("/"))
     for f, name in zip(m["Files"], names):
@@ -332,10 +331,10 @@ if __name__ == "__main__":
     cli.add_argument("target")
     cli.add_argument("--work", default=None)
     cli.add_argument("--jobs", type=int, default=4)
-    cli.add_argument("--without", action="append", default=[], metavar="PATH", help="leave out this file that the package adds")
+    cli.add_argument("--only-game", action="store_true", help="leave out the programs, tools and scripts beside the game")
     a = cli.parse_args()
     folder = tempfile.mkdtemp(prefix="slim-", dir=a.work)
     try:
-        main(a.package, os.path.abspath(a.game), a.target, folder, a.jobs, a.without)
+        main(a.package, os.path.abspath(a.game), a.target, folder, a.jobs, a.only_game)
     finally:
         shutil.rmtree(folder, ignore_errors=True)
