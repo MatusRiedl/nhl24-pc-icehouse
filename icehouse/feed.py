@@ -1,25 +1,39 @@
 """Center Ice packages online: which one is the newest, and getting it.
 
-A package is far larger than the 2 GB that GitHub takes for one file, so packaging/publish_mod.py puts it there in parts, with a small
-list (<name>.cimspkg.json) that has the size and SHA-256 of each. The parts go one after another into one file here. That can take
-hours: it goes on after a break, and every part is checked as soon as it is there."""
+A small list (mods/latest.json in our repository, made by packaging/list_mod.py) says which package is the newest and has the SHA-256
+of every piece of it. The package itself is one file on our own server. Its address comes with the launcher (address):
+without one there is nothing online. A download goes on after a break, and every piece is checked as soon as it is there, against the
+list that came from GitHub."""
 import hashlib
 import http.client
 import json
 import os
 import re
+import sys
 import urllib.error
+import urllib.parse
 
 from . import download
 from .download import Cancelled
 from .install import Problem
 
-RELEASES = ("https://api.github.com/repos/MatusRiedl/nhl24-pc-icehouse/releases?per_page=30",             # new ones go here
-            "https://api.github.com/repos/shutoutmexican30/nhl24-pc-icehouse/releases?per_page=30")       # the first one is here
-LIST, FORMAT = ".cimspkg.json", 1
-MAX_LIST = 1024 * 1024
+LIST = "https://raw.githubusercontent.com/MatusRiedl/nhl24-pc-icehouse/main/mods/latest.json"
+FORMAT = 2
+MAX_LIST = 4 * 1024 * 1024
 TRIES, WAIT_S = 30, 10                      # how often a broken connection is tried again without getting anywhere
-PIECE = 1024 * 1024
+READ = 1024 * 1024
+
+
+def address(root):
+    """Where the packages are: mods\\server.txt beside the launcher wins, else the one in our exe. It is not in the source."""
+    for path in (os.path.join(root, "mods", "server.txt"), os.path.join(getattr(sys, "_MEIPASS", ""), "mods-server.txt")):
+        try:
+            with open(path, encoding="utf-8-sig") as f:
+                if re.fullmatch(r"https?://\S+", text := f.read().strip()):
+                    return text
+        except OSError:
+            continue
+    return None
 
 
 def number(version):
@@ -27,42 +41,32 @@ def number(version):
     return tuple(int(n) for n in re.findall(r"\d+", str(version))[:6])
 
 
-def _package(data, assets):
-    """The list of a release -> {name, version, size, need, files, notes, parts: [{url, size, sha256}]}. ValueError when it makes no sense."""
+def _package(data, address):
+    """The list -> {name, version, size, need, files, notes, url, piece, pieces: [sha256]}. ValueError when it makes no sense."""
     if data.get("format") != FORMAT:
         raise ValueError("newer kind")
-    parts = [{"url": assets[p["name"]], "size": p["size"], "sha256": p["sha256"].lower()} for p in data["parts"]]
-    good = parts and all(isinstance(p["size"], int) and p["size"] > 0 and re.fullmatch(r"[0-9a-f]{64}", p["sha256"]) for p in parts)
-    if not good or sum(p["size"] for p in parts) != data["size"] or not number(data["version"]):
+    size, piece, pieces, name = data["size"], data["piece"], [p.lower() for p in data["pieces"]], data["file"]
+    good = all(isinstance(n, int) and n > 0 for n in (size, piece)) and all(re.fullmatch(r"[0-9a-f]{64}", p) for p in pieces)
+    if not good or len(pieces) != -(-size // piece) or not number(data["version"]) or not re.fullmatch(r"[\w-][\w.-]*", name):
         raise ValueError("wrong list")
-    return {"name": str(data["name"]), "version": str(data["version"]), "size": data["size"], "need": int(data.get("need") or 0),
-            "files": int(data.get("files") or 0), "notes": str(data.get("notes") or ""), "parts": parts}
+    return {"name": str(data["name"]), "version": str(data["version"]), "size": size, "need": int(data.get("need") or 0),
+            "files": int(data.get("files") or 0), "notes": str(data.get("notes") or ""), "piece": piece, "pieces": pieces,
+            "url": address.rstrip("/") + "/" + urllib.parse.quote(name)}
 
 
-def newest():
+def newest(address):
     """The newest package that is online, or None. Raises when there is no connection."""
-    places = os.environ.get("ICEHOUSE_MOD_RELEASES", "").split() or RELEASES
-    found, releases, failed = [], [], []
-    for place in places:
-        try:
-            releases += download.answer(place)
-        except urllib.error.HTTPError as e:
-            if e.code != 404:
-                failed.append(e)
-        except (OSError, ValueError, http.client.HTTPException) as e:
-            failed.append(e)
-    if len(failed) == len(places):
-        raise failed[0]
-    for r in releases:
-        assets = {a["name"]: a["browser_download_url"] for a in r.get("assets") or []}
-        name = next((n for n in assets if n.endswith(LIST)), None)
-        if name and not r.get("draft") and not r.get("prerelease"):
-            try:
-                with download.open_url(assets[name]) as f:
-                    found.append(_package(json.loads(f.read(MAX_LIST).decode("utf-8")), assets))
-            except (ValueError, KeyError, TypeError, AttributeError):
-                continue
-    return max(found, key=lambda p: number(p["version"]), default=None)
+    if not address:
+        return None
+    try:
+        with download.open_url(os.environ.get("ICEHOUSE_MOD_LIST") or LIST) as f:
+            return _package(json.loads(f.read(MAX_LIST).decode("utf-8")), address)
+    except urllib.error.HTTPError as e:
+        if e.code != 404:
+            raise
+    except (ValueError, KeyError, TypeError, AttributeError):
+        pass
+    return None
 
 
 def newer(package, now):
@@ -74,70 +78,100 @@ def file_name(package):
     return re.sub(r"[^\w .-]", "_", f"{package['name']} {package['version']}").strip(" .") + ".cimspkg"
 
 
+def waiting(folder, package):
+    """How much of the package is here from an earlier download."""
+    path = os.path.join(folder, file_name(package))
+    return next((os.path.getsize(p) for p in (path, path + ".part") if os.path.isfile(p)), 0)
+
+
 def fetch(folder, package, say, stop):
     """Get the package into this folder; returns its path. What is there of it already is checked and kept."""
     os.makedirs(folder, exist_ok=True)
     final = os.path.join(folder, file_name(package))
     if os.path.isfile(final) and os.path.getsize(final) == package["size"]:
         return final
-    part = final + ".part"
-    have = os.path.getsize(part) if os.path.isfile(part) else 0
-    done = 0
-    with open(part, "r+b" if have else "wb") as f:
-        for p in package["parts"]:
-            _part(f, p, done, min(max(have - done, 0), p["size"]), lambda n: say(n, package["size"]), stop)
-            done += p["size"]
-        f.truncate(done)
-    os.replace(part, final)
-    return final
-
-
-def _part(f, p, at, have, say, stop):
-    """One part, from byte `at` of the file on. `have` bytes of it are there from an earlier time."""
-    left, damaged = TRIES, False
-    while True:
-        h = hashlib.sha256()
-        f.seek(at)
-        got = 0
-        while got < have:
-            if stop.is_set():
-                raise Cancelled
-            data = f.read(min(PIECE, have - got))
-            if not data:
-                break
-            h.update(data)
-            got += len(data)
-        f.seek(at + got)
-        while got < p["size"]:
-            before = got
+    with open(final + ".part", "a+b"):
+        pass
+    with open(final + ".part", "r+b") as f:
+        at = _checked(f, package, say, stop)
+        left, damaged = TRIES, None
+        while at < package["size"]:
+            before = at
             try:
-                with download.open_url(p["url"], got) as r:
-                    if got and r.status != 206:                    # the server sent all of it
-                        got, h = 0, hashlib.sha256()
-                        f.seek(at)
-                    while got < p["size"] and (data := r.read(min(PIECE, p["size"] - got))):
-                        if stop.is_set():
-                            raise Cancelled
-                        f.write(data)
-                        h.update(data)
-                        got += len(data)
-                        say(at + got)
-                if got < p["size"]:
-                    raise ConnectionError
+                at = _stream(f, package, at, say, stop)
+            except Problem:
+                at = f.seek(0, os.SEEK_END)                # it ends before the damage
+                if damaged == at:
+                    raise
+                damaged = at
             except (urllib.error.URLError, ConnectionError, TimeoutError, http.client.HTTPException) as e:
                 if isinstance(e, urllib.error.HTTPError) and e.code < 500 and e.code != 429:
                     raise
-                left = TRIES if got > before else left - 1
+                at = f.seek(0, os.SEEK_END)                # all of it came from this connection or was checked before
+                left = TRIES if at > before else left - 1
                 if left <= 0:
                     raise ConnectionError from None
                 if stop.wait(WAIT_S):
                     raise Cancelled from None
-        if h.hexdigest() == p["sha256"]:
+    os.replace(final + ".part", final)
+    return final
+
+
+def _checked(f, package, say, stop):
+    """Cut the file where it stops being right: whole pieces that match stay, and what is there of the next one. Returns its size."""
+    size, piece, at = package["size"], package["piece"], 0
+    here = f.truncate(min(f.seek(0, os.SEEK_END), size))
+    while at < here:
+        n = min(piece, size - at)
+        if here - at < n:                                  # checked when the rest of it is there
+            return here
+        h, left = hashlib.sha256(), n
+        f.seek(at)
+        while left:
+            if stop.is_set():
+                raise Cancelled
+            data = f.read(min(READ, left))
+            h.update(data)
+            left -= len(data)
+        if h.hexdigest() != package["pieces"][at // piece]:
+            return f.truncate(at)
+        at += n
+        say(at, size)
+    return at
+
+
+def _stream(f, package, at, say, stop):
+    """One connection, from byte `at` on, to the end or until it breaks. A piece that is wrong is a Problem; the file then ends before it."""
+    size, piece = package["size"], package["piece"]
+    h = hashlib.sha256()
+    f.seek(at - at % piece)
+    left = at % piece
+    while left:
+        data = f.read(min(READ, left))
+        h.update(data)
+        left -= len(data)
+    with download.open_url(package["url"], at) as r:
+        if at and r.status != 206:
+            raise Problem("The server can't go on with a download that stopped. Try again later.")
+        while at < size:
+            if stop.is_set():
+                f.flush()
+                raise Cancelled
+            end = min(at - at % piece + piece, size)
+            data = r.read(min(READ, end - at))
+            if not data:
+                raise ConnectionError
+            f.write(data)
             f.flush()
-            return
-        if damaged:
-            raise Problem("The mod package was damaged on its way twice. Try again later.")
-        damaged, have = True, 0
+            h.update(data)
+            at += len(data)
+            if at == end:
+                if h.hexdigest() != package["pieces"][(at - 1) // piece]:
+                    f.truncate((at - 1) // piece * piece)
+                    raise Problem("The mod package was damaged on its way twice. Try again later.")
+                h = hashlib.sha256()
+            say(at, size)
+    return at
 
 
 def tidy(folder, keep=None):

@@ -22,11 +22,10 @@ LINKS = {                            # the only pages the launcher opens, in the
     "blueline": "https://github.com/MatusRiedl/nhl-legacy-pc-online-blueline",
     "overtime": "https://github.com/MatusRiedl/nhl19-pc-online-overtime",
     "faceoff": "https://github.com/MatusRiedl/nhl27-pc-faceoff",
-    "kofi": "https://ko-fi.com/iksperial",
     "puckpeak": "https://gg.puckpeak.com",               # leads to the Puck Peak Discord
     "icehouse": "https://discord.gg/CjRw5SpDd2",
 }
-HALF = "A mod package only went in halfway. Press Take it out on Updates first; that puts your files back."
+HALF = "A mod package only went in halfway. Press Remove mod on the Mods tab first; that puts your files back."
 CHANGING = "ICEHOUSE is changing your game's files. Wait until it is done, or press Cancel on Play first."
 ONLINE_S = 3600                      # how often to look for a newer mod package online
 LOOK_S = 20                          # how often to look for mod packages
@@ -112,7 +111,7 @@ class Api:
 
     def _may_close(self):
         """The player closes the window. Not in the middle of a write, and unsaved roster edits are asked about."""
-        if (self._job or {}).get("kind") == "mod":
+        if (self._job or {}).get("kind") in ("mod", "mod_out"):
             _box(CHANGING, 0x30)
             return False
         if self._tools.writing:
@@ -134,7 +133,7 @@ class Api:
         """A newer launcher brings a newer engine. It goes in by itself: a fix in it should not wait for one more click."""
         ours, main = download.packed_engine(), engines.listing(self._root)[0]
         if ours and main["installed"] and update.number(ours[1]) > update.number(main["version"]):
-            with contextlib.suppress(ValueError):              # the game runs or something is being written: Updates still offers it
+            with contextlib.suppress(ValueError):              # the game runs or something is being written: About still offers it
                 self._start_job("engine", "Updating the game engine, nhl24pc", self._get_engine)
 
     def _check(self):
@@ -457,7 +456,7 @@ class Api:
     def check_engine(self):
         self._check()
         with contextlib.suppress(Exception):               # the engine's news counts, also when the mod packages can't be reached
-            self._online = feed.newest()
+            self._online = feed.newest(feed.address(self._root))
 
     @_answer
     def update_launcher(self):
@@ -560,7 +559,7 @@ class Api:
         patches = now and any(p.replace("\\", "/").lower() == "user/patches/nhl24.xml" for p in now["files"])
         other = bool(patches and beside and os.path.normcase(os.path.dirname(engine["exe"])) != os.path.normcase(root))
         return {"in": now and {k: now[k] for k in ("name", "version", "whole")}, "other_engine": other, "ask": self._mod_question(now, new, online, prefs),
-                "online": online and {k: online[k] for k in ("name", "version", "size", "notes")}, "new": new and
+                "online": online and {**{k: online[k] for k in ("name", "version", "size", "need", "notes")}, "here": feed.waiting(self._mod_folder(), online)}, "new": new and
                 {**{k: new[k] for k in ("name", "version", "size", "files", "need", "notes", "zip")}, "file": os.path.basename(new["file"]),
                  "same": bool(now and now["whole"] and (now["name"], now["version"]) == (new["name"], new["version"]))}}
 
@@ -584,7 +583,7 @@ class Api:
         """The player's answer to the pop-up: yes, later or skip."""
         ask = (self.state()["mod"] or {}).get("ask")
         if not ask or ask["id"] != name:
-            raise ValueError("There is something newer now. Look at the Updates tab.")
+            raise ValueError("There is something newer now. Look at the Mods tab.")
         if answer == "yes" and ask["online"]:
             return self.mod_get()
         if answer == "yes":
@@ -620,7 +619,7 @@ class Api:
         the player said yes to goes on after a start."""
         while True:
             try:
-                self._online = feed.newest()
+                self._online = feed.newest(feed.address(self._root))
                 if self._online and config.load(self._root).get("mod_get") == self._online["version"]:
                     self._get_mod(self._online)
             except Exception:                              # offline, or a settings file that is busy: the next look may work
@@ -650,7 +649,7 @@ class Api:
                     raise install.Problem(f"Not enough space on the drive for the download: it needs {room / 1024 ** 3:.1f} GB, {free} GB are free.")
                 path = feed.fetch(folder, package, say, self._get_stop)
                 new = mods.facts(path)
-                self._getting = {"text": "Downloaded. It goes in when the game is closed", "done": 0, "total": 0}
+                self._getting = {"text": "Downloaded. It goes in when the game is closed", "done": 0, "total": 0, "size": package["size"]}
                 while True:
                     with self._lock:
                         root = self._mod_root()
@@ -698,10 +697,24 @@ class Api:
         self._get_mod(self._online)
 
     @_answer
+    def mod_check(self):
+        """Look online again now."""
+        self._online = feed.newest(feed.address(self._root))
+
+    @_answer
     def mod_get_stop(self):
         """What is downloaded stays, and the next download goes on from there."""
         self._get_stop.set()
         config.update(self._root, mod_get=None)
+
+    @_answer
+    def mod_get_drop(self):
+        """Cancel: what is downloaded goes too."""
+        self._get_stop.set()
+        config.update(self._root, mod_get=None)
+        self._until(lambda: not self._getting, 30, False)
+        feed.tidy(self._mod_folder())
+        self._getting_problem = None
 
     def _mod_ready(self):
         self._free()
@@ -743,13 +756,13 @@ class Api:
             raise install.Problem("ICEHOUSE could not put back the game's roster, so the package was left alone. Press Put back the "
                                   "game's roster on the Roster tab, then try again.")
 
-    def _until(self, ready, seconds):
+    def _until(self, ready, seconds, tools=True):
         end = time.monotonic() + seconds
         while not ready():
-            if not self._tools.alive():
+            if tools and not self._tools.alive():
                 raise install.Problem(self._tools.text or "ICEHOUSE's roster tools stopped.")
             if time.monotonic() > end:
-                raise install.Problem("ICEHOUSE's roster tools took too long to answer.")
+                raise install.Problem("ICEHOUSE's roster tools took too long to answer." if tools else "The download did not stop. Try again.")
             time.sleep(.1)
 
     @_answer
@@ -791,7 +804,7 @@ class Api:
         if not yes:
             return {"ask": f"Every file goes back to what it was before {now['name']}, and is checked."
                            + (" The roster changes you made with ICEHOUSE come off too." if mods.rosters_in(root) else "")}
-        self._start_job("mod", f"Taking {now['name']} out", lambda: mods.remove(root, self._rosters_out, self._say_fixed))
+        self._start_job("mod_out", f"Taking {now['name']} out", lambda: mods.remove(root, self._rosters_out, self._say_fixed))
 
     @_answer
     def mod_engine(self):
@@ -825,7 +838,7 @@ class Api:
                            "Put back the game's roster on the Roster tab first.")
             if online_play and mods.inside(self._mod_root()):
                 ask.append("Your game has a mod package in it. Online play is only tested without one, and both players need the same game files. "
-                           "You can take it out on the Updates tab.")
+                           "You can remove it on the Mods tab.")
             if online_play and self._pro_kept():
                 ask.append("PS4 Pro mode is on in your game. Online play is only tested without it. You can switch it off on the Graphics tab.")
             if ask and not yes:
@@ -852,7 +865,7 @@ class Api:
             if self._window and not self._closed.is_set():
                 self._window.show()
 
-    # ---- ICEHOUSE's roster tools: tabs Roster, Lines, Ratings and Updates (web/tools talks to them through tool and tools_news)
+    # ---- ICEHOUSE's roster tools: tabs Roster, Lines, Ratings and About (web/tools talks to them through tool and tools_news)
     def _tools_state(self, have):
         """What the page shows in place of a tab that can't open yet: need is game, name, exe, oodle or None."""
         need = None

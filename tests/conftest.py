@@ -21,7 +21,7 @@ def sealed():
     """No test sees the mod packages on this PC's drives, or those online."""
     with pytest.MonkeyPatch.context() as m:
         m.setattr(mods, "drives", lambda: [])
-        m.setenv("ICEHOUSE_MOD_RELEASES", "http://127.0.0.1:9/")
+        m.setenv("ICEHOUSE_MOD_LIST", "http://127.0.0.1:9/")
         yield
 
 

@@ -746,7 +746,7 @@ def _put_in(root, path, m, odd, say, stop):
             remove(root, None, say)
         except Exception as again:
             raise Problem(f"The package did not go in ({str(e) or 'stopped'}), and your files could not all be put back ({again}). "
-                          "Press Take it out on Updates before you play.") from e
+                          "Press Remove mod on the Mods tab before you play.") from e
         if isinstance(e, Problem):
             raise Problem(f"{e} Your game's files were put back.") from e
         raise

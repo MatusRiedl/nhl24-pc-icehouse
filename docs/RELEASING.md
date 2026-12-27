@@ -11,6 +11,7 @@ The project folder holds everything: source, tests, ICEHOUSE's launcher folder, 
 | Launcher, game and saves | `run\` | to play and test. `python -m icehouse` uses this same folder, so it changes the real saves; set `ICEHOUSE_HOME` to another folder for risky tests |
 | .NET 8 SDK and `IceHouseLauncher-*` | installed, project folder | only when something in `helper\` changes |
 | `build\icehouse-online.zip` | made by `packaging\zip_online.py` | for the Multiplayer tab |
+| `build\mods-server.txt` | one line: the address of the folder with the mod packages | for downloads on the Mods tab. Without it the tab only takes files |
 | Visual Studio 2022 Build Tools (C++ Clang), CMake, Ninja | installed | only when the engine changes |
 
 ## Steps
@@ -39,7 +40,25 @@ python packaging\release.py publish
 8. Open the version before it (yours is `run\NHL 24 Icehouse.exe`) and press **Update**: it must come back as the new one, with saves and settings unchanged.
 9. Clean up: delete `dist`, the engine's source and build folders in `engine-build`, and test folders. Keep the one engine zip and `run\`.
 
+## A new mod package
+Players get a small package: what is in their own game already is copied from there.
+
+1. Make it small. It needs numpy, the package from ICEHOUSE and an unchanged game folder, which is only read:
+
+```powershell
+python packaging\slim_mod.py <package.cimspkg> <folder that holds game> <small.cimspkg> --work <folder with free space>
+```
+
+2. Put it in a **copy** of the game with the launcher (Mods tab, Choose file), play a match, then remove it again.
+3. Put it on the server under the name that this prints, and check the address:
+
+```powershell
+python packaging\list_mod.py <small.cimspkg>
+```
+
+4. Commit `mods/latest.json` in a pull request. Every launcher offers the package as soon as that is on `main`.
+
 ## Rules
 - One file per release, `NHL-24-Icehouse.exe`. Name `NHL 24 Icehouse v<version>`, tag `v<version>`, never marked pre-release: every launcher asks GitHub for the latest full release.
 - A published release can't be changed. A mistake means a new version.
-- Never in git or a release: game files, PKGs, saves, logs, Oodle, NVIDIA's files, ICEHOUSE's DLLs, personal paths. The online server's address is not in git either.
+- Never in git or a release: game files, PKGs, saves, logs, Oodle, NVIDIA's files, ICEHOUSE's DLLs, personal paths. The addresses of the online server and the mod server are not in git either.

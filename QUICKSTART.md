@@ -16,6 +16,6 @@ Rosters, lines and ratings
   set it aside, after a backup.
 
 If something is wrong
-- Updates tab, "Make a report": a zip with logs and settings, without your name or folders. Nothing is sent by itself.
+- About tab, "Make a report": a zip with logs and settings, without your name or folders. Nothing is sent by itself.
 
 You need your own copy of NHL 24. ICEHOUSE has no game files. Not affiliated with EA SPORTS, the NHL or Sony.

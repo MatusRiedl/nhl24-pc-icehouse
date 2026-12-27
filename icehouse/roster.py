@@ -219,7 +219,7 @@ class Tools:
             return self._slices.get(name, (0, None))[1]
 
     def found(self):
-        """What waits on the Updates and Ratings tabs, for the Play tab."""
+        """What waits on the About and Ratings tabs, for the Play tab."""
         if not self.alive():
             return {"rosters": 0, "ratings": 0}
         rosters, week = (self.slice("updates") or {}).get("roster") or {}, self.slice("ratings") or {}

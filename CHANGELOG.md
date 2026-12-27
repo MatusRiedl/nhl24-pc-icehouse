@@ -2,9 +2,13 @@
 
 What changed in each version, for players.
 
-## Next
+## 0.1.2
 
-- New versions of the Center Ice mod come through the launcher: a pop-up asks, then it downloads while you play and goes in when the game is closed. It also finds packages, and zips with one in them, on every drive of this PC.
+- New Mods tab: download the Center Ice mod, put it in, update it and remove it, with one button each. You can play during the download, pause it, and go on after a lost connection. It goes in when the game is closed.
+- A much smaller download for mods: what your game already has is taken from your own files instead of downloaded again. Every file is the same as before, and is checked.
+- A pop-up tells you when a newer mod is out. You can switch that off on the Mods tab.
+- ICEHOUSE also finds mod packages, and zips with one in them, on every drive of this PC.
+- The Updates tab is now called About.
 - PS4 Pro mode, on the Graphics tab, drawn in 1080p, 1440p or 4K. ICEHOUSE changes a few bytes of the game's program the way ICEHOUSE's V3.2 package does, because the picture goes black without that, and puts them back when you switch it off.
 
 ## 0.1.1

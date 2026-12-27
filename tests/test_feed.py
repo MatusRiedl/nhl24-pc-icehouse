@@ -1,11 +1,8 @@
-"""Mod packages online: put there by packaging/publish_mod.py, found, asked about, downloaded and put in. GitHub is a small server here."""
+"""Mod packages online: listed by packaging/list_mod.py, found, asked about, downloaded and put in. One small server plays GitHub and ours."""
 import functools
-import hashlib
 import http.server
 import json
 import os
-import re
-import subprocess
 import sys
 import threading
 import zipfile
@@ -16,110 +13,101 @@ from conftest import wait
 from icehouse import config, feed, install, mods
 from test_mods import made, page, quiet, tree  # noqa: F401
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "packaging"))
+import list_mod  # noqa: E402
 
 
-class GitHub(http.server.BaseHTTPRequestHandler):
-    releases, files, breaks, asked = [], {}, [], []
+class Online(http.server.BaseHTTPRequestHandler):
+    files, breaks, asked, ranges = {}, [], [], True
 
     def log_message(self, *a):
         pass
 
-    def answer(self, data, code=200, **head):
-        data = data if isinstance(data, bytes) else json.dumps(data).encode()
-        self.send_response(code)
-        for k, v in {"Content-Length": len(data), **head}.items():
-            self.send_header(k.replace("_", "-"), str(v))
-        self.end_headers()
-        return data
-
     def do_GET(self):
-        base = f"http://127.0.0.1:{self.server.server_port}"
-        if m := re.fullmatch(r"/file/(.+)", self.path):
-            data, at = self.files[m[1]], int((self.headers.get("Range") or "bytes=0-")[6:-1])
-            self.asked.append((m[1], at))
-            whole = self.answer(data[at:], 206 if at else 200)
-            if self.breaks and self.breaks[0] < len(whole):
-                self.wfile.write(whole[:self.breaks.pop(0)])
-                return self.connection.close()
-            return self.wfile.write(whole)
-        if m := re.fullmatch(r"/r/(\d+)/assets\?.*", self.path):
-            return self.wfile.write(self.answer(self.releases[int(m[1])]["assets"]))
-        self.wfile.write(self.answer([{**r, "upload_url": f"{base}/up/{r['id']}{{?name}}"} for r in self.releases]))
-
-    def do_POST(self):
-        base, data = f"http://127.0.0.1:{self.server.server_port}", self.rfile.read(int(self.headers["Content-Length"]))
-        if m := re.fullmatch(r"/up/(\d+)\?name=(.+)", self.path):
-            self.files[m[2]] = data
-            self.releases[int(m[1])]["assets"].append({"name": m[2], "size": len(data), "state": "uploaded", "browser_download_url": f"{base}/file/{m[2]}",
-                                                       "digest": "sha256:" + hashlib.sha256(data).hexdigest(), "url": base + "/a"})
-            return self.wfile.write(self.answer({}))
-        r = {**json.loads(data), "id": len(self.releases), "assets": [], "html_url": "x"}
-        self.releases.append(r)
-        self.wfile.write(self.answer({**r, "upload_url": f"{base}/up/{r['id']}{{?name}}"}))
-
-    def do_PATCH(self):
-        r = self.releases[int(self.path.split("/")[-1])]
-        r.update(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
-        self.wfile.write(self.answer(r))
+        name = self.path[1:]
+        if name not in self.files:
+            return self.send_error(404)
+        data, at = self.files[name], int((self.headers.get("Range") or "bytes=0-")[6:-1]) if self.ranges else 0
+        self.asked.append((name, at))
+        self.send_response(206 if at else 200)
+        self.send_header("Content-Length", str(len(data) - at))
+        self.end_headers()
+        if name != "list" and self.breaks:
+            self.wfile.write(data[at:at + self.breaks.pop(0)])
+            return self.connection.close()
+        self.wfile.write(data[at:])
 
 
 @pytest.fixture
-def github(monkeypatch):
-    class Mine(GitHub):
-        releases, files, breaks, asked = [], {}, [], []
+def online(monkeypatch, root):
+    class Mine(Online):
+        files, breaks, asked = {}, [], []
     s = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Mine)
     threading.Thread(target=s.serve_forever, daemon=True).start()
-    monkeypatch.setenv("ICEHOUSE_MOD_RELEASES", f"http://127.0.0.1:{s.server_port}/r?per_page=30")
-    monkeypatch.setenv("ICEHOUSE_MOD_API", f"http://127.0.0.1:{s.server_port}/r")
+    Mine.address = f"http://127.0.0.1:{s.server_port}"
+    monkeypatch.setenv("ICEHOUSE_MOD_LIST", Mine.address + "/list")
     monkeypatch.setattr(feed, "WAIT_S", 0.01)
-    monkeypatch.setattr(feed, "PIECE", 4096)
+    monkeypatch.setattr(feed, "READ", 1024)
+    os.makedirs(os.path.join(root, "mods"), exist_ok=True)
+    with open(os.path.join(root, "mods", "server.txt"), "w") as f:
+        f.write(Mine.address + "\n")
     yield Mine
     s.shutdown()
 
 
-def publish(path, *more):
-    env = {**os.environ, "GITHUB_TOKEN": "x", "ICEHOUSE_MOD_PART": "10000"}
-    return subprocess.run([sys.executable, os.path.join(ROOT, "packaging", "publish_mod.py"), path, *more], env=env, capture_output=True, text=True, check=True).stdout
+def publish(online, path):
+    data = list_mod.listing(path, 4000)
+    online.files.update({data["file"]: open(path, "rb").read(), "list": json.dumps(data).encode()})
+    return feed.newest(online.address)
 
 
-def test_a_package_goes_up_in_parts_and_comes_down_whole(github, made, tmp_path):  # noqa: F811
-    publish(made.p1)
-    assert feed.newest() is None                                              # a draft is nobody's
-    assert "there:" in publish(made.p1, "--publish")                          # goes on: nothing is sent twice
-    one = feed.newest()
-    assert (one["name"], one["version"], one["size"]) == ("Test mod", "1", os.path.getsize(made.p1)) and len(one["parts"]) > 2
-    github.breaks += [100, 5_000, 7]
+def test_a_package_comes_down_whole(online, made, tmp_path):  # noqa: F811
+    assert feed.newest(online.address) is None and feed.newest(None) is None          # no list, or no server: nothing is online
+    one = publish(online, made.p1)
+    assert (one["name"], one["version"], one["size"]) == ("Test mod", "1", os.path.getsize(made.p1)) and len(one["pieces"]) > 3
+    online.breaks += [100, 5_000, 7]
     said = []
     path = feed.fetch(str(tmp_path / "in"), one, lambda *a: said.append(a), threading.Event())
-    assert open(path, "rb").read() == open(made.p1, "rb").read() and said[-1] == (one["size"], one["size"]) and not github.breaks
-    publish(made.p2, "--publish")
-    assert feed.newest()["version"] == "2" and feed.newer(feed.newest(), one) and not feed.newer(one, feed.newest())
+    assert open(path, "rb").read() == open(made.p1, "rb").read() and said[-1] == (one["size"], one["size"]) and not online.breaks
+    assert [at for name, at in online.asked if name != "list"] == [0, 100, 5_100, 5_107]
+    two = publish(online, made.p2)
+    assert two["version"] == "2" and feed.newer(two, one) and not feed.newer(one, two)
 
 
-def test_a_download_goes_on_after_a_start_and_finds_damage(github, made, tmp_path):  # noqa: F811
-    publish(made.p1, "--publish")
-    one, folder, stop = feed.newest(), str(tmp_path / "in"), threading.Event()
+def test_a_download_goes_on_after_a_start_and_finds_damage(online, made, tmp_path):  # noqa: F811
+    one, folder, stop = publish(online, made.p1), str(tmp_path / "in"), threading.Event()
     with pytest.raises(feed.Cancelled):
-        feed.fetch(folder, one, lambda done, total: done >= 15_000 and stop.set(), stop)
+        feed.fetch(folder, one, lambda done, total: done >= 9_000 and stop.set(), stop)
     part = os.path.join(folder, feed.file_name(one) + ".part")
-    assert os.path.getsize(part) >= 10_000
-    with open(part, "r+b") as f:                                              # what is there of the first part is wrong
+    have = os.path.getsize(part)
+    assert have >= 9_000 and feed.waiting(folder, one) == have
+    with open(part, "r+b") as f:                                              # what is there of the second piece is wrong
+        f.seek(5_000)
         f.write(b"\xff" * 10)
-    github.asked.clear()
+    online.asked.clear()
     assert open(feed.fetch(folder, one, quiet, threading.Event()), "rb").read() == open(made.p1, "rb").read()
-    assert github.asked[0][1] == 0
-    github.files["Test-mod-1.cimspkg.001"] = b"x" * 10_000
+    assert online.asked[0][1] == 4_000
+    name = one["url"].rsplit("/", 1)[1]
+    online.files[name] = online.files[name][:6_000] + b"x" * (one["size"] - 6_000)
     with pytest.raises(install.Problem, match="damaged"):
         feed.fetch(str(tmp_path / "two"), one, quiet, threading.Event())
+    assert os.path.getsize(tmp_path / "two" / (feed.file_name(one) + ".part")) == 4_000
 
 
-def test_lists_that_make_no_sense_are_left_out(github, made):  # noqa: F811
-    publish(made.p1, "--publish")
-    good = json.loads(github.files["Test-mod-1.cimspkg.json"])
-    for change in ({"format": 2}, {"size": 5}, {"parts": []}, {"version": "x"}, {"parts": [{"name": "other", "size": 1, "sha256": "0" * 64}]}):
-        github.files["Test-mod-1.cimspkg.json"] = json.dumps({**good, **change}).encode()
-        assert feed.newest() is None
+def test_a_server_that_starts_over_is_not_mixed_in(online, made, tmp_path):  # noqa: F811
+    one = publish(online, made.p1)
+    online.breaks += [5_000]
+    online.ranges = False
+    with pytest.raises(install.Problem, match="go on"):
+        feed.fetch(str(tmp_path / "in"), one, quiet, threading.Event())
+
+
+def test_lists_that_make_no_sense_are_left_out(online, made):  # noqa: F811
+    publish(online, made.p1)
+    good = json.loads(online.files["list"])
+    for change in ({"format": 3}, {"size": 5}, {"pieces": []}, {"version": "x"}, {"piece": 0}, {"file": "../x"}, {"pieces": 5}):
+        online.files["list"] = json.dumps({**good, **change}).encode()
+        assert feed.newest(online.address) is None
 
 
 def there(page, version):  # noqa: F811
@@ -127,13 +115,12 @@ def there(page, version):  # noqa: F811
     assert page.state()["mod_get_problem"] is None and page.state()["problem"] is None
 
 
-def test_the_pop_up_decides(github, page, made, root, monkeypatch):  # noqa: F811
+def test_the_pop_up_decides(online, page, made, root, monkeypatch):  # noqa: F811
     monkeypatch.setattr(mods, "find", lambda *a: [])
     assert page.state()["mod"]["ask"] is None
-    publish(made.p1, "--publish")
-    page._online = feed.newest()
+    page._online = publish(online, made.p1)
     ask = page.state()["mod"]["ask"]
-    assert ask["id"] == "Test mod 1" and ask["online"] and mods.inside(made.root) is None and not github.asked[1:]
+    assert ask["id"] == "Test mod 1" and ask["online"] and mods.inside(made.root) is None and not [n for n, _ in online.asked if n != 'list']
     assert page.mod_answer("Test mod 1", "later") == {} and page.state()["mod"]["ask"] is None and "mod_skip" not in config.load(root)
     page._not_now.clear()
     with monkeypatch.context() as m:                                          # the game runs: it is not asked, and nothing goes in
@@ -142,19 +129,18 @@ def test_the_pop_up_decides(github, page, made, root, monkeypatch):  # noqa: F81
     monkeypatch.setattr(mods, "SPARE", 0)
     assert page.mod_answer("Test mod 1", "yes") == {}
     there(page, "1")
-    assert os.listdir(os.path.join(root, "mods")) == [] and "mod_get" not in config.load(root)
+    assert os.listdir(os.path.join(root, "mods")) == ["server.txt"] and "mod_get" not in config.load(root)
     assert page.state()["mod"]["ask"] is None                                 # the same one is not offered again
-    monkeypatch.setattr(feed, "newest", lambda: page._online)
+    monkeypatch.setattr(feed, "newest", lambda *a: page._online)
     page._online = {**page._online, "version": "2"}
     assert "You have 1." in page.state()["mod"]["ask"]["text"]
     assert page.mod_answer("Test mod 2", "skip") == {} and page.state()["mod"]["ask"] is None and config.load(root)["mod_skip"] == "Test mod 2"
     assert page.mod_answer("Test mod 2", "yes")["error"]
 
 
-def test_it_waits_for_the_game_to_close(github, page, made, monkeypatch):  # noqa: F811
+def test_it_waits_for_the_game_to_close(online, page, made, monkeypatch):  # noqa: F811
     monkeypatch.setattr(mods, "find", lambda *a: [])
-    publish(made.p1, "--publish")
-    page._online = feed.newest()
+    page._online = publish(online, made.p1)
     playing = [False]
     monkeypatch.setattr(page._game, "mine", lambda: playing[0])
     fetch = feed.fetch
@@ -194,10 +180,19 @@ def test_the_engine_is_checked_without_the_feed(page, monkeypatch):  # noqa: F81
     assert page.check_engine() == {}                                          # nothing answers at the packages' address
 
 
-def test_one_place_that_does_not_answer_is_no_harm(github, made, monkeypatch):  # noqa: F811
-    publish(made.p1, "--publish")
-    monkeypatch.setenv("ICEHOUSE_MOD_RELEASES", "http://127.0.0.1:9/ " + os.environ["ICEHOUSE_MOD_RELEASES"])
-    assert feed.newest()["version"] == "1"
-    monkeypatch.setenv("ICEHOUSE_MOD_RELEASES", "http://127.0.0.1:9/")
-    with pytest.raises(OSError):
-        feed.newest()
+def test_pause_go_on_and_cancel(online, page, made, root, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(mods, "find", lambda *a: [])
+    monkeypatch.setattr(mods, "SPARE", 0)
+    publish(online, made.p1)
+    assert page.mod_check() == {} and page.state()["mod"]["online"]["here"] == 0
+    stopped, fetch = [], feed.fetch
+
+    def slow(folder, package, say, stop):
+        return fetch(folder, package, lambda done, total: (say(done, total), done > 5_000 and not stopped and (stopped.append(1), page.mod_get_stop())), stop)
+    monkeypatch.setattr(feed, "fetch", slow)
+    assert page.mod_get() == {}
+    wait(lambda: stopped and not page.state()["mod_get"])
+    assert page.state()["mod"]["online"]["here"] > 5_000 and page.state()["mod_get_problem"] is None and mods.inside(made.root) is None
+    assert page.mod_get_drop() == {} and page.state()["mod"]["online"]["here"] == 0 and os.listdir(os.path.join(root, "mods")) == ["server.txt"]
+    assert page.mod_get() == {}
+    there(page, "1")
