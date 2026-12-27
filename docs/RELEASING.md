@@ -14,7 +14,7 @@ The project folder holds everything: source, tests, ICEHOUSE's launcher folder, 
 | Visual Studio 2022 Build Tools (C++ Clang), CMake, Ninja | installed | only when the engine changes |
 
 ## Steps
-1. Work on a branch and open a pull request to `main`. One approval is needed.
+1. Work on a branch and open a pull request to `main`. No approval is needed; the owner merges.
 2. Set the new number in `icehouse/__init__.py` and write what changed for players in `CHANGELOG.md`.
 3. Engine changed? Make the new patch and update `engine/` **before** the release: its licence (GPL) asks for the source of exactly the engine in the exe. Raise the engine's number too, or players keep the old one.
 4. Build. It runs all tests first. Close NHL 24 before.
