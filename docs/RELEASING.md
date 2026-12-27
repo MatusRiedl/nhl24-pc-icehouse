@@ -1,6 +1,6 @@
 # How to make the next version
 
-The project folder holds only the program: source, tests, ICEHOUSE's launcher folder and one engine zip. **No game files.** The installed game, its saves and your own launcher live in a folder outside the project. Delete test copies of the game when the test is over.
+The project folder holds everything: source, tests, ICEHOUSE's launcher folder, one engine zip and, in `run\`, the playable copy. `run\` is your own launcher with the installed game, its saves and settings. It is **not in git and must never be**. It is also the only copy: never delete it in a clean-up and never run `git clean -x` here. Delete test copies of the game when the test is over.
 
 ## What has to be on the PC
 | What | Where | When |
@@ -8,6 +8,7 @@ The project folder holds only the program: source, tests, ICEHOUSE's launcher fo
 | Python 3.11 | installed | always; `build.ps1` makes `.venv` by itself |
 | `NHL24-PC-v*-icehouse.zip`, exactly one | `engine-build\` | always. It is inside the newest exe; to make it again see [engine](../engine/README.md) |
 | `helper\out` | made by `packaging\build_helper.ps1` | always |
+| Launcher, game and saves | `run\` | to play and test. `python -m icehouse` uses this same folder, so it changes the real saves; set `ICEHOUSE_HOME` to another folder for risky tests |
 | .NET 8 SDK and `IceHouseLauncher-*` | installed, project folder | only when something in `helper\` changes |
 | `build\icehouse-online.zip` | made by `packaging\zip_online.py` | for the Multiplayer tab |
 | Visual Studio 2022 Build Tools (C++ Clang), CMake, Ninja | installed | only when the engine changes |
@@ -35,8 +36,8 @@ python packaging\release.py draft "dist\NHL 24 Icehouse.exe" <text.md>
 python packaging\release.py publish
 ```
 
-8. Open the version before it and press **Update**: it must come back as the new one, with saves and settings unchanged.
-9. Clean up: delete `dist`, the engine's source and build folders in `engine-build`, and test folders. Keep the one engine zip.
+8. Open the version before it (yours is `run\NHL 24 Icehouse.exe`) and press **Update**: it must come back as the new one, with saves and settings unchanged.
+9. Clean up: delete `dist`, the engine's source and build folders in `engine-build`, and test folders. Keep the one engine zip and `run\`.
 
 ## Rules
 - One file per release, `NHL-24-Icehouse.exe`. Name `NHL 24 Icehouse v<version>`, tag `v<version>`, never marked pre-release: every launcher asks GitHub for the latest full release.

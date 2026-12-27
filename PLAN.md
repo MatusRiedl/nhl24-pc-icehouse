@@ -16,6 +16,11 @@ Later: replace Oodle, try the European version, Puck Peak's data for AHL, junior
 - ICEHOUSE (rosters, mod packages), B5nny (online) and Puck Peak (launcher) are equal partners. Work comes in through pull requests to `main`.
 - Only the owner publishes: a personal repository has one owner.
 
+## Folders
+- In git: `icehouse` (launcher), `helper` (roster tools), `engine` (our patch), `packaging`, `tests`, `docs`.
+- Only on the owner's PC: `run` (playable launcher, game, saves: never delete), `engine-build` and `build` (parts for the exe), `IceHouseLauncher-*` (needed to build the helper).
+- The two PKGs stay outside the project, in the folder chosen in the launcher.
+
 ## How it works
 - **Launcher:** Python, pywebview, PyInstaller; plain HTML, CSS and JS. The page keeps no facts, it draws `api.state()` and is changed in place (`patch` in `app.js`).
 - **Engine:** HajDEO's nhl24pc v0.9.5 with our changes (`engine/`), only from inside our exe. A newer launcher installs its engine by itself. Players can add ICEHOUSE's build or shadPS4; we never change those.
