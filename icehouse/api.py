@@ -636,8 +636,8 @@ class Api:
             self._getting_problem = None
             self._getting = {"text": f"Downloading {package['name']} {package['version']}", "done": 0, "total": package["size"]}
 
-        def say(done, total):
-            self._getting = {**self._getting, "done": done, "total": total}
+        def say(done, total, full=False):
+            self._getting = {**self._getting, "done": done, "total": total, "full": full}
 
         def run():
             try:

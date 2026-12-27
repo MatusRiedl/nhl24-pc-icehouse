@@ -20,6 +20,7 @@ from .install import Problem
 LIST = "https://raw.githubusercontent.com/MatusRiedl/nhl24-pc-icehouse/main/mods/latest.json"
 FORMAT = 2
 MAX_LIST = 4 * 1024 * 1024
+FULL_S = 20                                 # how long to wait when the server has no room for one more download
 TRIES, WAIT_S = 30, 10                      # how often a broken connection is tried again without getting anywhere
 READ = 1024 * 1024
 
@@ -107,6 +108,11 @@ def fetch(folder, package, say, stop):
             except (urllib.error.URLError, ConnectionError, TimeoutError, http.client.HTTPException) as e:
                 if isinstance(e, urllib.error.HTTPError) and e.code < 500 and e.code != 429:
                     raise
+                if isinstance(e, urllib.error.HTTPError) and e.code in (429, 503):       # full: it takes only so many at a time
+                    say(at, package["size"], True)
+                    if stop.wait(FULL_S):
+                        raise Cancelled from None
+                    continue
                 at = f.seek(0, os.SEEK_END)                # all of it came from this connection or was checked before
                 left = TRIES if at > before else left - 1
                 if left <= 0:

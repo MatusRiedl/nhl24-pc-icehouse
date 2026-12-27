@@ -18,7 +18,7 @@ import list_mod  # noqa: E402
 
 
 class Online(http.server.BaseHTTPRequestHandler):
-    files, breaks, asked, ranges = {}, [], [], True
+    files, breaks, asked, full, ranges = {}, [], [], [], True
 
     def log_message(self, *a):
         pass
@@ -27,6 +27,9 @@ class Online(http.server.BaseHTTPRequestHandler):
         name = self.path[1:]
         if name not in self.files:
             return self.send_error(404)
+        if name != "list" and self.full:
+            self.full.pop()
+            return self.send_error(503)
         data, at = self.files[name], int((self.headers.get("Range") or "bytes=0-")[6:-1]) if self.ranges else 0
         self.asked.append((name, at))
         self.send_response(206 if at else 200)
@@ -41,12 +44,13 @@ class Online(http.server.BaseHTTPRequestHandler):
 @pytest.fixture
 def online(monkeypatch, root):
     class Mine(Online):
-        files, breaks, asked = {}, [], []
+        files, breaks, asked, full = {}, [], [], []
     s = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Mine)
     threading.Thread(target=s.serve_forever, daemon=True).start()
     Mine.address = f"http://127.0.0.1:{s.server_port}"
     monkeypatch.setenv("ICEHOUSE_MOD_LIST", Mine.address + "/list")
     monkeypatch.setattr(feed, "WAIT_S", 0.01)
+    monkeypatch.setattr(feed, "FULL_S", 0.01)
     monkeypatch.setattr(feed, "READ", 1024)
     os.makedirs(os.path.join(root, "mods"), exist_ok=True)
     with open(os.path.join(root, "mods", "server.txt"), "w") as f:
@@ -92,6 +96,13 @@ def test_a_download_goes_on_after_a_start_and_finds_damage(online, made, tmp_pat
     with pytest.raises(install.Problem, match="damaged"):
         feed.fetch(str(tmp_path / "two"), one, quiet, threading.Event())
     assert os.path.getsize(tmp_path / "two" / (feed.file_name(one) + ".part")) == 4_000
+
+
+def test_it_waits_for_room_on_a_full_server(online, made, tmp_path):  # noqa: F811
+    one, said = publish(online, made.p1), []
+    online.full += [1] * (feed.TRIES + 5)
+    path = feed.fetch(str(tmp_path / "in"), one, lambda *a: said.append(a), threading.Event())
+    assert open(path, "rb").read() == open(made.p1, "rb").read() and said[0] == (0, one["size"], True) and said[-1] == (one["size"], one["size"])
 
 
 def test_a_server_that_starts_over_is_not_mixed_in(online, made, tmp_path):  # noqa: F811
