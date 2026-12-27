@@ -126,7 +126,7 @@ def test_other_files_are_refused_in_plain_words(made, tmp_path):
         with pytest.raises(install.Problem, match=word):
             mods.read(str(path))
     with pytest.raises(install.Problem, match="newer"):
-        mods.read(package(str(tmp_path / "f2.cimspkg"), {}, {"game/a": b"1"}, Format=2))
+        mods.read(package(str(tmp_path / "f2.cimspkg"), {}, {"game/a": b"1"}, Format=3))
 
 
 @pytest.mark.parametrize("bad", ["../out.txt", "/etc/x", "C:/x", "game/../../x", "game//x", "user/cims_mod_backup/state.json", "game/.. /x"])
