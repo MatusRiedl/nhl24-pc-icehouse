@@ -188,3 +188,10 @@ def test_a_launcher_with_online_play_is_updated_too(ready, kit, monkeypatch):
     monkeypatch.setattr(update, "packed", lambda: True)
     ready._own = {"version": "9.9.9"}
     assert ready._own_update() == "9.9.9"
+
+
+def test_ps4_pro_mode_is_asked_about(ready, root, fake_exe, monkeypatch):
+    put_engine(root, fake_exe)
+    ready.online_name("B5nny")
+    monkeypatch.setattr(ready, "_pro_kept", lambda: {"size": "00"})
+    assert "PS4 Pro mode" in ready.play_online()["ask"]
