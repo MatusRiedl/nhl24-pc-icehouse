@@ -13,7 +13,7 @@ import webbrowser
 import zipfile
 import zlib
 
-from . import __version__, archive, config, controls, dlss5, download, engines, feed, home, install, launch, mods, nvidia, online, pc, pro, report, roster, saves, update, xlsx
+from . import __version__, archive, config, controls, dlss5, download, engines, feed, gameplay, home, install, launch, mods, nvidia, online, pc, pro, report, roster, saves, update, xlsx
 
 RUNNING = "NHL 24 is running. Close it first."
 BUSY = "Something is still being installed."
@@ -222,7 +222,7 @@ class Api:
             "last_run": prefs.get("last_run"), "runs": self._runs(prefs), "played": prefs.get("played") or 0,
             "games": self._games(prefs), "priority": self._priority(prefs), "found": self._tools.found(),
             "diag": bool(prefs["diag"]), "auto_rosters": bool(prefs["auto_rosters"]), "auto_ratings": bool(prefs["auto_ratings"]),
-            "ask_mods": bool(prefs["ask_mods"]), "mod_get": self._getting, "mod_get_problem": self._getting_problem,
+            "ask_mods": bool(prefs["ask_mods"]), "gameplay": bool(prefs["gameplay"]), "mod_get": self._getting, "mod_get_problem": self._getting_problem,
             "backup": bool(prefs["backup"]), "hide": bool(prefs["hide"]), "stable": bool(prefs["stable"]),
             "backups": backups, "online": {**online.status(self._root), "edited": self._edited()},
             "mod": self._mod_state(have, engine, prefs), "pro_size": self._pro_size(),
@@ -554,11 +554,7 @@ class Api:
         if online and (new and feed.number(new["version"]) >= feed.number(online["version"]) and new["name"] == online["name"]
                        or now and now["whole"] and now["name"] == online["name"] and not feed.newer(online, now)):
             online = None                                  # it is here already
-        # its own patches of the game only work with the engine that is beside the game
-        beside = engines.find_exe(root)
-        patches = now and any(p.replace("\\", "/").lower() == "user/patches/nhl24.xml" for p in now["files"])
-        other = bool(patches and beside and os.path.normcase(os.path.dirname(engine["exe"])) != os.path.normcase(root))
-        return {"in": now and {k: now[k] for k in ("name", "version", "whole")}, "other_engine": other, "ask": self._mod_question(now, new, online, prefs),
+        return {"in": now and {k: now[k] for k in ("name", "version", "whole")}, "gameplay": bool(gameplay.of(root)), "ask": self._mod_question(now, new, online, prefs),
                 "online": online and {**{k: online[k] for k in ("name", "version", "size", "need", "notes")}, "here": feed.waiting(self._mod_folder(), online)}, "new": new and
                 {**{k: new[k] for k in ("name", "version", "size", "files", "need", "notes", "zip")}, "file": os.path.basename(new["file"]),
                  "same": bool(now and now["whole"] and (now["name"], now["version"]) == (new["name"], new["version"]))}}
@@ -806,11 +802,15 @@ class Api:
                            + (" The roster changes you made with ICEHOUSE come off too." if mods.rosters_in(root) else "")}
         self._start_job("mod_out", f"Taking {now['name']} out", lambda: mods.remove(root, self._rosters_out, self._say_fixed))
 
-    @_answer
-    def mod_engine(self):
-        """Play with the engine beside the game, which has the package's own patches of the game."""
-        self._free()
-        engines.add(self._root, self._mod_root())
+    def _mod_patches(self, engine, prefs):
+        """The patch file with the mod's gameplay values in it; None: the engine's own."""
+        own, mod = engines.patch_file(engine), gameplay.of(self._mod_root())
+        if not (own and mod and prefs["gameplay"]):
+            return None
+        try:
+            return gameplay.join(own, mod)
+        except (OSError, SyntaxError):                 # a file that can't be read is no reason not to play
+            return None
 
     # ---- playing
     @_answer
@@ -853,7 +853,7 @@ class Api:
             if can and config.read_engine(settings)["dlss5"]:         # the folder may have moved since it was turned on
                 config.write_engine(settings, "dlss5_file", dlss5.file(self._root, prefs["dlss5_own"]) or "")
             self._played = engine["name"]
-            self._game.start(engines.command(engine, self._eboot()), engines.environment(engine, config.load(self._root)),
+            self._game.start(engines.command(engine, self._eboot(), None if online_play else self._mod_patches(engine, prefs)), engines.environment(engine, config.load(self._root)),
                              self._priority(config.load(self._root)))
         if config.load(self._root)["hide"] and self._window:
             self._window.hide()

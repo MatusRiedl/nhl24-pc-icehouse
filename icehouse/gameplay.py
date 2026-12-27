@@ -1,0 +1,34 @@
+"""A mod's gameplay values: patches of the running game in its own user\\patches\\nhl24.xml. The engine takes one patch file, so with the
+switch on (Mods tab) it gets one that holds its own patches and the mod's. Neither file is changed."""
+import os
+import xml.etree.ElementTree as ET
+
+from . import config, mods
+
+FILE = os.path.join("user", "patches", "nhl24.xml")
+BOTH = "nhl24-with-mod.xml"
+
+
+def _places(block):
+    return {(line.get("Address") or "").lower() for line in block.iter("Line")}
+
+
+def of(root):
+    """The patch file of the mod in this game, or None."""
+    now, path = mods.inside(root), os.path.join(root, FILE)
+    there = now and now["whole"] and any(p.replace("/", "\\").lower() == FILE.replace("/", "\\") for p in now["files"])
+    return path if there and os.path.isfile(path) else None
+
+
+def join(own, mod):
+    """Write both into one file beside the engine's own; returns its path. Where both want the same place, the engine's own counts:
+    those are fixes that keep the game running."""
+    tree = ET.parse(own)
+    ours = tree.getroot()
+    taken = set().union(*map(_places, ours.iter("Metadata")))
+    for block in ET.parse(mod).getroot().iter("Metadata"):
+        if not _places(block) & taken:
+            ours.append(block)
+    path = os.path.join(os.path.dirname(own), BOTH)
+    config.write_text(path, '<?xml version="1.0" encoding="utf-8"?>\n' + ET.tostring(ours, encoding="unicode") + "\n")
+    return path

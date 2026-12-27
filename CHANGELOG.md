@@ -5,6 +5,7 @@ What changed in each version, for players.
 ## 0.1.2
 
 - New Mods tab: download the Center Ice mod, put it in, update it and remove it, with one button each. You can play during the download, pause it, and go on after a lost connection. It goes in when the game is closed.
+- The mod's gameplay changes have a switch of their own, and work with ICEHOUSE's engine.
 - A much smaller download for mods: what your game already has is taken from your own files instead of downloaded again. Every file is the same as before, and is checked.
 - A pop-up tells you when a newer mod is out. You can switch that off on the Mods tab.
 - ICEHOUSE also finds mod packages, and zips with one in them, on every drive of this PC.
