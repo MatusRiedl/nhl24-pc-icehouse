@@ -332,15 +332,28 @@ def test_the_updates_tab(page, made, root):
     assert tree(made.root) == made.stock and page.mod_remove() == {"error": "There is no mod package in this game."}
 
 
-def test_the_games_folder_engine_has_the_mods_patches(page, made, root):
+def patches(*blocks):
+    return ('<?xml version="1.0"?><Patch><TitleID><ID>CUSA37933</ID></TitleID>' + "".join(
+        f'<Metadata Name="{name}" isEnabled="true"><PatchList><Line Type="bytes" Address="{at}" Value="{value}"/></PatchList></Metadata>'
+        for name, at, value in blocks) + "</Patch>").encode()
+
+
+def test_the_mods_gameplay_goes_to_our_engine(page, made, root, tmp_path):
+    engine = {"kind": "icehouse", "exe": str(tmp_path / "engine" / "nhl24_new.exe"), "own": False}
+    own = tmp_path / "engine" / "user" / "patches" / "nhl24.xml"
+    prefs = config.load(root)
+    assert not page.state()["mod"]["gameplay"] and page._mod_patches(engine, prefs) is None
     page.mod_install()
     page.mod_install(True)
     done(page)
-    assert not page.state()["mod"]["other_engine"]
-    write(made.root, {"nhl24_new.exe": b"MZ"})
-    assert page.state()["mod"]["other_engine"] and page.mod_engine() == {}
-    s = page.state()
-    assert s["engine"]["exe"] == os.path.join(made.root, "nhl24_new.exe") and not s["mod"]["other_engine"]
+    assert page.state()["mod"]["gameplay"] and page._mod_patches(engine, prefs) is None              # an engine without patches of its own
+    write(str(tmp_path / "engine"), {"nhl24_new.exe": b"MZ", "user/patches/nhl24.xml": patches(("Fix", "0x10", "90"))})
+    assert page._mod_patches(engine, prefs) is None                                                  # this mod's file is no XML: play without it
+    write(made.root, {PUT: patches(("Shots", "0x20", "01"), ("Old fix", "0X10", "91"))})
+    joined = open(page._mod_patches(engine, prefs), encoding="utf-8").read()
+    assert 'Name="Fix"' in joined and 'Name="Shots"' in joined and "Old fix" not in joined and joined.count("<TitleID>") == 1
+    assert own.read_bytes() == patches(("Fix", "0x10", "90"))
+    assert page.set_pref("gameplay", False) == {} and page._mod_patches(engine, config.load(root)) is None
 
 
 def test_half_a_package_keeps_the_game_and_the_tools_closed(page, made, root):

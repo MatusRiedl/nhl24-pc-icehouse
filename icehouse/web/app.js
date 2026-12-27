@@ -225,8 +225,7 @@ const P = {
     return `<div class="page p-mods"><section class="card">${notice}<div class="mod-top"><div><h1>${esc(one?.name || 'Center Ice')}</h1><p>${ice ? 'The big NHL 24 mod by ICEHOUSE.' : 'A mod package.'}${one ? ` Version ${esc(one.version)}` : ''}</p></div>${badge}</div>
       <div class="mod-in"><div><div class="lab">What it changes</div>${what.map(([b, t]) => `<div class="what"><b>${b}</b><small>${esc(t)}</small></div>`).join('')}</div><div>${steps}</div></div><div class="foot">${buttons}<span class="hint">${hint}</span></div></section>
       <div class="col">${card('Details', '', (o || g ? kv('Download', bytes ? size(bytes) : '') : '') + (next?.need ? kv('Free space needed', gb(next.need + (o ? o.size - o.here : 0))) : '') + kv('Works with', 'NHL 24, update 1.60') + (o || g ? kv('Comes from', 'New Jersey, USA') : '') + kv('Your original files', now ? 'Kept on this PC' : 'Kept when it goes in'))}
-      ${card('Options', '', pref('ask_mods', 'Tell me about new versions', 'Nothing downloads without your click') + set('Mod from a file', 'A .cimspkg you already have, or a zip of one', act('mod_choose', 'Choose file', 'btn s', dis))
-      + (m.other_engine ? set('Engine for this mod', "Its patches of the game only work with the engine in the game's folder", act('mod_engine', 'Use that engine', 'btn s', dis)) : ''))}</div></div>`;
+      ${card('Options', '', (m.gameplay ? pref('gameplay', 'Gameplay changes', "The mod's gameplay values. Off plays like the original game") : '') + pref('ask_mods', 'Tell me about new versions', 'Nothing downloads without your click') + set('Mod from a file', 'A .cimspkg you already have, or a zip of one', act('mod_choose', 'Choose file', 'btn s', dis)))}</div></div>`;
   },
   updates() {
     const dis = held();

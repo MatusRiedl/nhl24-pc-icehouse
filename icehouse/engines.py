@@ -108,11 +108,16 @@ def keys_file(engine):
     return os.path.join(user_dir(engine), "input_config", "default.ini")
 
 
-def command(engine, eboot):
+def patch_file(engine):
+    path = os.path.join(user_dir(engine), "patches", "nhl24.xml")
+    return path if KINDS[engine["kind"]]["patch"] and os.path.isfile(path) else None
+
+
+def command(engine, eboot, patch=None):
     """The engine started with a game does not load its own NHL 24 patch file by itself, so it is named too."""
     args = [engine["exe"], "--game", eboot]
-    patch = os.path.join(user_dir(engine), "patches", "nhl24.xml")
-    if KINDS[engine["kind"]]["patch"] and os.path.isfile(patch):
+    patch = patch or patch_file(engine)
+    if patch:
         args += ["--patch", patch]
     return args
 
