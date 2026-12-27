@@ -13,7 +13,7 @@ v0.1.1 is public. Updating from v0.1.0 with one click works. Play online is off,
 Later: replace Oodle, try the European version, Puck Peak's data for AHL, junior and European players. Ask ICEHOUSE for their engine build, the mod files behind their unused switches and what the Stats tab should show. Tell HajDEO about the crash fix (`src/core/cpu_patches.cpp` in our patch) and ICEHOUSE about the bugs corrected in `helper/`.
 
 ## Who does what
-- ICEHOUSE (rosters, mod packages), B5nny (online) and Puck Peak (launcher) are equal partners. Work comes in through pull requests to `main`.
+- ICEHOUSE (rosters, mod packages), B5nny (online) and Puck Peak (launcher) are equal partners. Partners can send their work as pull requests; our own goes straight into `main`.
 - Only the owner publishes: a personal repository has one owner.
 
 ## Folders
