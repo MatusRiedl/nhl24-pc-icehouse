@@ -2,6 +2,16 @@
 
 What changed in each version, for players.
 
+## Not released yet
+
+- Multiplayer: one Play button. Save a player name once; after that Play NHL 24 signs in by itself, with your own engine, saves and settings.
+- When the server is off, or your game has roster edits or a mod package, the game starts offline and the launcher says why.
+- The Multiplayer tab shows whether the server is online, and has a switch to always start offline.
+- The person who runs the server can close online play for a while and leave a message. The launcher shows it on the Play and Multiplayer tabs, and the game starts offline until it is open again.
+- Launchers for the online test get the Update button too. The test server's address stays on the player's PC and is never in a release.
+- Make a report is on the Multiplayer tab too, with the first steps in the game.
+- The engine from the first online test launcher is updated by itself.
+
 ## 0.1.2
 
 - New Mods tab: download the Center Ice mod, put it in, update it and remove it, with one button each. You can play during the download, pause it, and go on after a lost connection. It goes in when the game is closed.
