@@ -47,6 +47,10 @@ def _said(e):
     return f"Something went wrong: {e or type(e).__name__}"
 
 
+def _closed(news):
+    return "online play is closed for now" + (f": {news['text']}" if news["text"] else "")
+
+
 def _edits(n):
     return "1 roster edit that is" if n == 1 else f"{n} roster edits that are"
 
@@ -85,6 +89,7 @@ class Api:
         self._pc = {}
         self._closed = threading.Event()
         self._signed = None              # {"on", "why"} of the game that runs: does it play online, and if not, why
+        self._news = None                # what the server says about online play (online.news)
         self._up = None                  # whether the online server answered last time; None: not asked yet
         self._played = None              # the name of the engine that the last Play started
         self._packages = (None, None, [])     # when we looked for mod packages, for which pick, and what was there
@@ -226,7 +231,7 @@ class Api:
             "diag": bool(prefs["diag"]), "auto_rosters": bool(prefs["auto_rosters"]), "auto_ratings": bool(prefs["auto_ratings"]),
             "ask_mods": bool(prefs["ask_mods"]), "gameplay": bool(prefs["gameplay"]), "mod_get": self._getting, "mod_get_problem": self._getting_problem,
             "backup": bool(prefs["backup"]), "hide": bool(prefs["hide"]), "stable": bool(prefs["stable"]),
-            "backups": backups, "online": {**online.status(self._root), "edited": self._edited(), "pro": bool(self._pro_kept()), "up": self._up, "off": bool(prefs["online_off"]),
+            "backups": backups, "online": {**online.status(self._root), "edited": self._edited(), "pro": bool(self._pro_kept()), "up": self._up, "news": self._news, "off": bool(prefs["online_off"]),
                                            "one": online.one_play(self._root, engine), "now": self._signed if mine else None},
             "mod": self._mod_state(have, engine, prefs), "pro_size": self._pro_size(),
             "tools": self._tools_state(have), "pc": {**self._pc, "free": pc.free_gb(game)}}
@@ -534,10 +539,16 @@ class Api:
             return False, "your game has a mod package in it"
         if self._pro_kept():
             return False, "PS4 Pro mode is on"
-        self._up = online.reach(self._root)
+        self._ask_server()
         if config.load(self._root)["online_always"]:
             return True, None
-        return (True, None) if self._up else (False, "the server does not answer")
+        if not self._up:
+            return False, "the server does not answer"
+        return (False, _closed(self._news)) if self._news and not self._news["open"] else (True, None)
+
+    def _ask_server(self):
+        self._up = online.reach(self._root)
+        self._news = online.news(self._root) if self._up else None
 
     @_answer
     def online_name(self, name):
@@ -546,8 +557,8 @@ class Api:
 
     @_answer
     def online_look(self):
-        """Ask the server whether it is there. The page does this while the Multiplayer tab is open."""
-        self._up = online.reach(self._root)
+        """Ask the server whether it is there. The page does this while the Play or the Multiplayer tab is open."""
+        self._ask_server()
 
     def _edited(self):
         """The game has roster edits of the launcher's. Only the roster tools know; what they said last is kept."""
@@ -861,9 +872,11 @@ class Api:
             if self._tools.unsaved():
                 ask.append(f"You have {_edits(self._tools.unsaved())} not in the game yet. They are lost when the game starts.")
             if online_play and not yes:
-                self._up = online.reach(self._root)
+                self._ask_server()
                 if not self._up:
                     ask.append("The server does not answer. It may be off, or your internet or firewall blocks it.")
+                elif self._news and not self._news["open"]:
+                    ask.append("Online play is closed for now, so the server lets nobody in." + (f' It says: "{self._news["text"]}"' if self._news["text"] else ""))
             if online_play and self._edited():
                 ask.append("Your game has roster edits. Online play is only tested with the game's own roster, and both players need the same one. "
                            "Put back the game's roster on the Roster tab first.")

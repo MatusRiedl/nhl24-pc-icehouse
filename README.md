@@ -56,6 +56,7 @@ More in [QUICKSTART](QUICKSTART.md).
 - 🌐 Save a player name once. After that **Play NHL 24** signs in by itself, with your own engine, saves and settings
 - 📴 The game starts offline when the server is off, or when your game has roster edits or a mod package, and ICEHOUSE says why. A switch always starts it offline
 - 🧱 With an older or another engine there is **Play online** instead. It has its own copy of the engine, with its own saves and settings
+- 📣 The person who runs the server can close online play and leave a message. The launcher shows it, and the game starts offline until it is open again. New, not tried with the real server yet
 
 ## ⚠️ Known issues
 

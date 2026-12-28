@@ -17,6 +17,7 @@ PATCH = "<Patch><!-- test --></Patch>"
 def _nothing_else_runs(monkeypatch):
     monkeypatch.setattr(online, "WAIT_S", .2)
     monkeypatch.setattr(online, "reach", lambda root: True)            # no test asks a real server
+    monkeypatch.setattr(online, "news", lambda root: None)
     monkeypatch.setattr(launch.Game, "other", lambda self: False)      # a real game on this PC must not matter
 
 
@@ -76,7 +77,7 @@ def test_an_earlier_set_up_is_taken_over(ready, root, fake_exe):
     os.makedirs(os.path.join(folder, "user"))
     config.write_json(os.path.join(folder, "user", "icehouse_online.json"), {"username": "Earlier", "account_id": 7, "server": "1.2.3.4"})
     config.write_json(os.path.join(root, "online", "server.json"), {"server": "10.0.0.5", "p2p_port": 3659})
-    assert ready.state()["online"] == {"installed": True, "name": "Earlier", "server": "10.0.0.5", "edited": False, "pro": False, "up": None,
+    assert ready.state()["online"] == {"installed": True, "name": "Earlier", "server": "10.0.0.5", "edited": False, "pro": False, "up": None, "news": None,
                                        "off": False, "one": False, "now": None}
     assert ready.play_online() == {}
     mine = config.read_json(os.path.join(folder, "user", "icehouse_online.json"))
@@ -193,7 +194,7 @@ def test_a_launcher_with_online_play_is_updated_too(ready, kit, monkeypatch):
     assert ready._own_update() == "9.9.9"
 
 
-REACH = online.reach
+REACH, NEWS = online.reach, online.news
 
 
 def test_the_server_is_asked_before_the_game_starts(ready, root, fake_exe, monkeypatch):
@@ -220,6 +221,49 @@ def test_the_engine_of_the_first_test_launcher_is_updated(root, fake_exe, engine
     online.install(root, (str(engine_zip), "0.9.5.3"))
     assert os.path.getsize(online.exe(root)) == os.path.getsize(fake_exe)
     assert config.load(root)["online_version"] == "0.9.5.3"
+
+
+@pytest.fixture
+def says(root, monkeypatch):
+    """A server that answers what the test puts in says["body"]."""
+    import http.server
+    import threading
+    said = {"code": 200, "body": b"", "asked": []}
+
+    class Answer(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            said["asked"].append((self.path, self.headers.get("User-Agent")))
+            self.send_response(said["code"])
+            self.end_headers()
+            self.wfile.write(said["body"])
+
+        def log_message(self, *args):
+            pass
+
+    with http.server.HTTPServer(("127.0.0.1", 0), Answer) as server:
+        threading.Thread(target=server.serve_forever, args=(.02,), daemon=True).start()
+        os.makedirs(os.path.join(root, "online"), exist_ok=True)
+        config.write_json(os.path.join(root, "online", "server.json"), {"server": "127.0.0.1", "web_port": server.server_port})
+        monkeypatch.setattr(online, "WAIT_S", 2)
+        yield said
+        server.shutdown()
+
+
+def test_what_the_server_says(root, says):
+    def ask(data, code=200):
+        says.update(code=code, body=data if isinstance(data, bytes) else json.dumps(data).encode())
+        return NEWS(root)
+    assert ask({"icehouse_online": 1, "open": True, "message": ""}) == {"open": True, "text": ""}
+    assert ask({"icehouse_online": 1, "open": False, "message": " Tonight\n at 8 \u202e<b> "}) == {"open": False, "text": "Tonight at 8 <b>"}
+    assert len(ask({"icehouse_online": 1, "open": False, "message": "x" * 900})["text"]) == 200
+    assert ask({"icehouse_online": 1, "open": False, "message": 5}) == {"open": False, "text": ""}
+    assert says["asked"][0] == ("/icehouse/online", None)                       # nothing about the player is sent
+    for other in (b"", b"<html>", b"[1]", b"\xff", {"open": False}, {"icehouse_online": 2, "open": False}, {"icehouse_online": 1, "open": "no"},
+                  {"icehouse_online": 1, "open": False, "message": "x" * 5000}):
+        assert ask(other) is None                                               # an older server: as before
+    assert ask({"icehouse_online": 1, "open": False}, 404) is None
+    config.write_json(os.path.join(root, "online", "server.json"), {"server": ""})
+    assert NEWS(root) is None
 
 
 @pytest.fixture
@@ -283,6 +327,30 @@ def test_play_starts_offline_without_asking(ready, root, main, monkeypatch, what
     assert config.read_json(os.path.join(main, "icehouse_online.json"))["enabled"] is False
     wait(lambda: ready.state()["last_run"])
     assert ran(main)[3].endswith(os.path.join("patches", "nhl24.xml"))
+
+
+def test_play_follows_the_switch_of_the_server(ready, root, main, monkeypatch):
+    said = {"open": False, "text": "Next test tonight at 8"}
+    monkeypatch.setattr(online, "news", lambda root: said)
+    assert ready.online_look() == {} and ready.state()["online"]["news"] == said
+    assert ready.play() == {}
+    assert ready._signed == {"on": False, "why": "online play is closed for now: Next test tonight at 8"}
+    assert not online._read(main, "icehouse_online.json").get("enabled")
+    wait(lambda: ready.state()["last_run"] and not ready.state()["running"])
+    said = {"open": True, "text": ""}
+    assert ready.play() == {} and ready._signed == {"on": True, "why": None}
+    wait(lambda: not ready.state()["running"])
+    monkeypatch.setattr(online, "reach", lambda root: False)
+    ready.online_look()
+    assert ready.state()["online"]["news"] is None                              # an old message does not stay
+
+
+def test_play_online_says_that_it_is_closed(ready, root, fake_exe, monkeypatch):
+    put_engine(root, fake_exe)
+    ready.online_name("B5nny")
+    monkeypatch.setattr(online, "news", lambda root: {"open": False, "text": "Back on Friday"})
+    assert 'closed for now' in ready.play_online()["ask"] and "Back on Friday" in ready.play_online()["ask"]
+    assert not ready.state()["running"]
 
 
 def test_an_offline_start_keeps_the_mods_gameplay(ready, root, main, monkeypatch):

@@ -2,6 +2,7 @@
 With an older or another engine there is Play online: our engine a second time, as engines\\icehouse-online\\nhl24_new.exe, with its own user folder.
 The launcher writes the three small files it needs; no password, token or key is ever written."""
 import functools
+import http.client
 import json
 import os
 import re
@@ -19,6 +20,7 @@ PACKED = "icehouse-online.zip"      # in our own exe (packaging/zip_online.py): 
 SERVER = {"server": "", "blaze_port": 10041, "web_port": 10080, "p2p_port": 3658}      # the address is never in the source, see _kit
 NAME = re.compile(r"^[A-Za-z0-9_]{3,16}$")
 ADDRESS = re.compile(r"^\d{1,3}(\.\d{1,3}){3}$")
+NEWS, NEWS_MAX = "/icehouse/online", 4096      # on the web port: whether online play is open, and a message for the players
 WAIT_S = 4                          # for the server's answer
 SINCE = (0, 9, 5, 3)                # the first nhl24pc of ours that can play online itself
 NEEDS = (("General", "extra_dmem_in_mbytes", 3500), ("Network", "connected_to_network", True), ("Network", "shad_net_enabled", True))
@@ -91,6 +93,29 @@ def reach(root):
     except (OSError, ValueError, OverflowError):
         return False
     return True
+
+
+def news(root):
+    """What the person who runs the server says: {"open": is online play open now, "text": their message}. None when the server does not
+    say (an older one): then it counts as open. The answer comes from outside, so only what we know is taken from it."""
+    server = _server(root)
+    if not ADDRESS.match(str(server["server"])):
+        return None
+    link = http.client.HTTPConnection(server["server"], int(server["web_port"]), timeout=WAIT_S)
+    try:
+        link.request("GET", NEWS, headers={"Accept": "application/json"})
+        answer = link.getresponse()
+        body = answer.read(NEWS_MAX + 1)
+        data = json.loads(body) if answer.status == 200 and len(body) <= NEWS_MAX else None
+    except (OSError, ValueError, http.client.HTTPException, RecursionError):
+        return None
+    finally:
+        link.close()
+    if not isinstance(data, dict) or data.get("icehouse_online") != 1 or not isinstance(data.get("open"), bool):
+        return None
+    text = data.get("message")
+    text = " ".join("".join(c if c.isprintable() else " " for c in text).split())[:200] if isinstance(text, str) else ""
+    return {"open": data["open"], "text": text}
 
 
 def packed():
