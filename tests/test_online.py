@@ -382,15 +382,60 @@ def test_the_test_switch_signs_in_while_the_server_is_off(ready, root, main, mon
     assert config.read_json(os.path.join(main, "icehouse_online.json"))["enabled"] is True
 
 
-def test_a_testers_launcher_is_not_offered_the_released_one(ready, root, monkeypatch):
+def pack(folder, monkeypatch, **files):
+    """As if this launcher were an exe with these files of the KIT in it."""
+    folder.mkdir()
+    with zipfile.ZipFile(folder / online.PACKED, "w") as z:
+        for name, text in files.items():
+            z.writestr({"server": "server.json", "patch": "nhl24-online.xml", "first": "config.default.json"}[name], text)
+    monkeypatch.setattr(sys, "_MEIPASS", str(folder), raising=False)
+
+
+def test_the_next_launcher_goes_on_with_the_testers_server(root, tmp_path, monkeypatch):
+    test = json.dumps({"server": "192.0.2.7", "test": True})
+    pack(tmp_path / "tester", monkeypatch, server=test, patch=PATCH)
+    online.keep(root)
+    kept = os.path.join(root, "online", online.KEPT)
+    assert sorted(os.listdir(kept)) == ["nhl24-online.xml", "server.json"]
+    for n, files in enumerate(({}, {"server": json.dumps({"server": ""}), "patch": "newer"})):       # a release without a server
+        pack(tmp_path / f"release{n}", monkeypatch, **files)
+        online.keep(root)
+        assert online.status(root)["server"] == "192.0.2.7" and online.private(root)
+        assert online._kit(root, "nhl24-online.xml") == files.get("patch", PATCH)
+    monkeypatch.delattr(sys, "_MEIPASS")
+    assert online.status(root)["server"] == "192.0.2.7"
+    pack(tmp_path / "open", monkeypatch, server=json.dumps({"server": "192.0.2.8"}))                 # the server is open to everyone
+    online.keep(root)
+    assert online.status(root)["server"] == "192.0.2.8" and not online.private(root)
+    assert open(os.path.join(kept, "server.json")).read() == test
+    config.write_json(os.path.join(root, "online", "server.json"), {"server": "192.0.2.9"})
+    assert online.status(root)["server"] == "192.0.2.9"
+
+
+def test_only_a_testers_launcher_keeps_its_server(root, tmp_path, monkeypatch):
+    online.keep(root)
+    for n, text in enumerate((json.dumps({"server": "192.0.2.7"}), json.dumps({"server": "", "test": True}), "no", "[]")):
+        pack(tmp_path / str(n), monkeypatch, server=text)
+        online.keep(root)
+    assert not os.path.exists(os.path.join(root, "online"))
+
+
+def test_a_tester_is_only_offered_a_release_that_goes_on_with_the_server(ready, root, tmp_path, server, monkeypatch):
     from icehouse import update
+    from test_updates import own_release
+    own_release(server, {"NHL-24-Icehouse.exe": b"MZ"})
+    source = server / "online-9.0.0.py"
+    monkeypatch.setenv("ICEHOUSE_OWN_SOURCE", os.environ["ICEHOUSE_OWN_RELEASES"].rsplit("/", 1)[0] + "/online-{}.py")
     monkeypatch.setattr(update, "packed", lambda: True)
-    ready._own = {"version": "9.9.9"}
-    os.makedirs(os.path.join(root, "online"))
-    config.write_json(os.path.join(root, "online", "server.json"), {"server": "192.0.2.7", "test": True})
-    assert ready._own_update() is None and ready.state()["own_update"] is None
-    config.write_json(os.path.join(root, "online", "server.json"), {"server": "192.0.2.7"})
-    assert ready._own_update() == "9.9.9"
+    pack(tmp_path / "tester", monkeypatch, server=json.dumps({"server": "192.0.2.7", "test": True}))
+    assert ready.check_engine() == {} and ready.state()["own_update"] is None                        # no source at that tag
+    source.write_text("SERVER = {}\n")
+    assert ready.check_engine() == {} and ready.state()["own_update"] is None                        # an older source
+    source.write_bytes(open(online.__file__, "rb").read())
+    assert ready.check_engine() == {} and ready.state()["own_update"] == "9.0.0"                     # one like this
+    source.unlink()
+    pack(tmp_path / "public", monkeypatch)
+    assert ready.check_engine() == {} and ready.state()["own_update"] == "9.0.0"                     # everybody else: as before
 
 
 def test_ps4_pro_mode_is_asked_about(ready, root, fake_exe, monkeypatch):

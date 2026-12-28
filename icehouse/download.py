@@ -13,6 +13,7 @@ from . import __version__
 
 RELEASES = "https://api.github.com/repos/HajDEO/nhl24pc/releases/latest"
 OURS = "https://api.github.com/repos/MatusRiedl/nhl24-pc-icehouse/releases/latest"
+OURS_SOURCE = "https://raw.githubusercontent.com/MatusRiedl/nhl24-pc-icehouse/v{}/icehouse/online.py"
 ASSET = re.compile(r"NHL24-PC-v([\d.]+\d)(-icehouse)?\.zip")        # -icehouse: the same source, built by us
 LAUNCHER = re.compile(r"NHL-24-Icehouse\.exe")                         # the only file on our releases; the tag is its version
 MAX_BYTES = 1024 ** 3
@@ -57,6 +58,17 @@ def ours():
     except ValueError:
         pass
     return None
+
+
+def keeps_server(version):
+    """Whether our release of this version goes on with a tester's server (online.keep). One made without that would end their online play."""
+    try:
+        with open_url((os.environ.get("ICEHOUSE_OWN_SOURCE") or OURS_SOURCE).format(version)) as r:
+            return b"\nKEPT = " in r.read(2 * 1024 * 1024)
+    except urllib.error.HTTPError as e:
+        if e.code != 404:
+            raise
+    return False
 
 
 def latest():

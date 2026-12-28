@@ -17,6 +17,7 @@ FOLDER = "icehouse-online"
 EXE = "nhl24_new.exe"
 KIT = ("server.json", "nhl24-online.xml", "config.default.json")     # the server, the game patches, the settings to start with
 PACKED = "icehouse-online.zip"      # in our own exe (packaging/zip_online.py): the KIT files. config.default.json may be missing
+KEPT = "kept"                       # online\kept: a test launcher's own KIT, for the launcher that takes its place. download.py looks for this line
 SERVER = {"server": "", "blaze_port": 10041, "web_port": 10080, "p2p_port": 3658}      # the address is never in the source, see _kit
 NAME = re.compile(r"^[A-Za-z0-9_]{3,16}$")
 ADDRESS = re.compile(r"^\d{1,3}(\.\d{1,3}){3}$")
@@ -59,14 +60,49 @@ def _from_pack(path, name):
         return z.read(name).decode("utf-8-sig") if name in z.namelist() else None
 
 
-def _kit(root, name):
-    """One of KIT: online\\<name> beside the launcher wins, else the one in our exe. None of them is in the source."""
+def _text(*path):
     try:
-        with open(os.path.join(root, "online", name), encoding="utf-8-sig") as f:
+        with open(os.path.join(*path), encoding="utf-8-sig") as f:
             return f.read()
     except FileNotFoundError:
-        path = packed()
-        return _from_pack(path, name) if path else None
+        return None
+
+
+def _has_server(text):
+    try:
+        data = json.loads(text or "{}")
+    except ValueError:
+        return False
+    return isinstance(data, dict) and bool(ADDRESS.match(str(data.get("server") or "")))
+
+
+def _kit(root, name):
+    """One of KIT: online\\<name> beside the launcher wins, then the one in our exe, then the one that a test launcher kept. None of them
+    is in the source."""
+    beside = _text(root, "online", name)
+    if beside is not None:
+        return beside
+    path = packed()
+    ours = _from_pack(path, name) if path else None
+    if ours is None or name == "server.json" and not _has_server(ours):
+        kept = _text(root, "online", KEPT, name)
+        return ours if kept is None else kept
+    return ours
+
+
+def keep(root):
+    """A launcher packed for testers leaves its KIT beside itself. A released launcher has no server in it: after an update it goes on
+    with this one, so the address never has to be in a release."""
+    path = packed()
+    text = _from_pack(path, "server.json") if path else None
+    if not _has_server(text) or not json.loads(text).get("test"):
+        return
+    folder = os.path.join(root, "online", KEPT)
+    os.makedirs(folder, exist_ok=True)
+    for name in KIT:
+        ours = _from_pack(path, name)
+        if ours is not None and ours != _text(folder, name):
+            config.write_text(os.path.join(folder, name), ours)
 
 
 def _server(root):
@@ -78,7 +114,7 @@ def _server(root):
 
 
 def private(root):
-    """A launcher packed for testers ("test" in its server.json). The released one would take its server away, so it is not offered."""
+    """A launcher of a tester ("test" in its server.json). It only takes a release that goes on with the server that keep() left."""
     return bool(_server(root).get("test"))
 
 

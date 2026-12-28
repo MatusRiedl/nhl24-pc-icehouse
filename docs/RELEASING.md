@@ -40,6 +40,12 @@ python packaging\release.py publish
 8. Open the version before it (yours is `run\NHL 24 Icehouse.exe`) and press **Update**: it must come back as the new one, with saves and settings unchanged.
 9. Clean up: delete `dist`, the engine's source and build folders in `engine-build`, and test folders. Keep the one engine zip and `run\`.
 
+## Launchers for the online test
+B5nny gives testers a launcher with the address of the test server in it (`"test": true` in its `server.json`). It leaves the address in `online\kept` beside itself, and a released launcher that has no address goes on with that one. So testers can press **Update** like everybody else, and the address stays out of releases.
+
+- A test launcher asks the source of the release (`icehouse/online.py` at the tag `v<number>`) for the line `KEPT = `. Without it the release is not offered, because their online play would end. So the tag must be on the source that the exe was made from.
+- A release with a server in `build\icehouse-online.zip` uses that one, for testers too.
+
 ## A new mod package
 Players get a small package: what is in their own game already is copied from there.
 

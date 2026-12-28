@@ -130,6 +130,8 @@ class Api:
     def _look(self):
         self._pc = pc.read()
         update.tidy(self._root)
+        with contextlib.suppress(OSError):
+            online.keep(self._root)
         self._renew_engine()
         try:
             self._check()
@@ -144,7 +146,9 @@ class Api:
                 self._start_job("engine", "Updating the game engine, nhl24pc", self._get_engine)
 
     def _check(self):
-        self._own = download.ours()
+        own = download.ours()
+        newer = own and update.number(own["version"]) > update.number(__version__)
+        self._own = None if newer and online.private(self._root) and not download.keeps_server(own["version"]) else own
         if not download.packed_engine():
             self._newest = download.latest()
 
@@ -261,8 +265,6 @@ class Api:
 
     def _own_update(self):
         """The version of a newer launcher; only the packed one can update itself."""
-        if online.private(self._root):
-            return None
         new = self._own and self._own["version"]
         return new if new and update.packed() and update.number(new) > update.number(__version__) else None
 
