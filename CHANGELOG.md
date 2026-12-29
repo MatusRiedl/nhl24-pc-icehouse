@@ -14,6 +14,7 @@ What changed in each version, for players.
 - Launchers for the online test get the Update button too. The test server's address stays on the player's PC and is never in a release.
 - Make a report is on the Multiplayer tab too, with the first steps in the game.
 - The engine from the first online test launcher is updated by itself.
+- The logs of the last six runs before the newest one are kept, so a run with a problem can still be looked at later.
 
 ## 0.1.2
 
