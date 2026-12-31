@@ -17,7 +17,7 @@ The project folder holds everything: source, tests, ICEHOUSE's launcher folder, 
 
 ## Steps
 1. Work on a branch and merge it into `main` when its tests pass. The owner's own work goes straight to `main`; collaborators send pull requests (GitHub asks for one from everybody but the owner).
-2. Set the new number in `icehouse/__init__.py` and write what changed for players in `CHANGELOG.md`. Make the banner new too (`packaging/banner/banner.html` says how): it is at the top of `README.md`, `CHANGELOG.md` and the text of the release.
+2. Set the new number in `icehouse/__init__.py` and write what changed for players in `CHANGELOG.md`. Make its banner too: the words go in `packaging/banner/words.js`, then `node packaging/banner/render.js <version>`. With the release, not before it, it goes at the top of `README.md`, `CHANGELOG.md` and the text of the release, and "(not released yet)" comes off.
 3. Engine changed? Make the new patch and update `engine/` **before** the release: its licence (GPL) asks for the source of exactly the engine in the exe. Raise the engine's number too, or players keep the old one.
 4. Build. It runs all tests first. Close NHL 24 before.
 

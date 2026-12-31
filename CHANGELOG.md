@@ -1,10 +1,10 @@
-[![ICEHOUSE 0.1.3: one button to play](docs/images/banner.jpg)](https://github.com/MatusRiedl/nhl24-pc-icehouse/releases/latest)
+[![ICEHOUSE 0.1.2: new season, new look](docs/images/banner-0.1.2.jpg)](https://github.com/MatusRiedl/nhl24-pc-icehouse/releases/latest)
 
 # Changelog
 
 What changed in each version, for players.
 
-## 0.1.3
+## 0.1.3 (not released yet)
 
 - Multiplayer: Play NHL 24, at the top right, is the only Play button. Play online is gone. Save a player name once; after that Play NHL 24 signs in by itself, with your own engine, saves and settings.
 - When the server is off, or your game has roster edits or a mod package, the game starts offline and the launcher says why.
