@@ -22,6 +22,7 @@ SERVER = {"server": "", "blaze_port": 10041, "web_port": 10080, "p2p_port": 3658
 NAME = re.compile(r"^[A-Za-z0-9_]{3,16}$")
 ADDRESS = re.compile(r"^\d{1,3}(\.\d{1,3}){3}$")
 NEWS, NEWS_MAX = "/icehouse/online", 4096      # on the web port: whether online play is open, and a message for the players
+SIGNED_IN = ("session_token", "refresh_token", "account_id", "session_expires", "refresh_expires")     # in icehouse_online.json
 WAIT_S = 4                          # for the server's answer
 SINCE = (0, 9, 5, 3)                # the first nhl24pc of ours that can play online itself
 NEEDS = (("General", "extra_dmem_in_mbytes", 3500), ("Network", "connected_to_network", True), ("Network", "shad_net_enabled", True))
@@ -151,7 +152,7 @@ def news(root):
         return None
     text = data.get("message")
     text = " ".join("".join(c if c.isprintable() else " " for c in text).split())[:200] if isinstance(text, str) else ""
-    return {"open": data["open"], "text": text}
+    return {"open": data["open"], "text": text, **({"crosscrease": True} if data.get("crosscrease") is True else {})}
 
 
 def packed():
@@ -221,8 +222,11 @@ def set_name(root, name):
 def _sign_in(user, st, server):
     """icehouse_online.json: the engine reads it when it starts, and the game then signs in by itself."""
     mine = os.path.join(user, "icehouse_online.json")
+    saved = _read(mine)
+    if saved.get("server") != st["server"] and (saved.get("session_token") or saved.get("refresh_token")):                # the sign-in of one server never goes to another
+        saved = {k: v for k, v in saved.items() if k not in SIGNED_IN}
     config.write_json(mine, {"blaze_secure": 0, "blaze_hostname": "", "connect_on_demand": False, "account_id": 0, "session_token": "",
-                             **_read(mine), "enabled": True, "server": st["server"], "blaze_port": int(server["blaze_port"]),
+                             **saved, "enabled": True, "server": st["server"], "blaze_port": int(server["blaze_port"]),
                              "web_port": int(server["web_port"]), "username": st["name"]})
 
 

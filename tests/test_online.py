@@ -443,3 +443,13 @@ def test_ps4_pro_mode_is_asked_about(ready, root, fake_exe, monkeypatch):
     ready.online_name("B5nny")
     monkeypatch.setattr(ready, "_pro_kept", lambda: {"size": "00"})
     assert "PS4 Pro mode" in ready.play_online()["ask"]
+
+
+def test_a_sign_in_stays_with_its_server(root, tmp_path):
+    user, path = str(tmp_path), os.path.join(str(tmp_path), "icehouse_online.json")
+    config.write_json(path, {"server": "192.0.2.7", "account_id": 7, "session_token": "a", "refresh_token": "b", "other": 1})
+    online._sign_in(user, {"name": "Earlier", "server": "192.0.2.7"}, online.SERVER)
+    assert config.read_json(path)["session_token"] == "a"
+    online._sign_in(user, {"name": "Earlier", "server": "192.0.2.8"}, online.SERVER)
+    now = config.read_json(path)
+    assert (now["session_token"], now["account_id"], now["other"]) == ("", 0, 1) and "refresh_token" not in now
