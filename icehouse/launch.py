@@ -1,5 +1,6 @@
 """Start the chosen engine, watch it, and know whether any engine runs (nothing is written while one does)."""
 import os
+import re
 import shutil
 import subprocess
 import threading
@@ -10,7 +11,8 @@ from . import config, engines
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 LOG, LOG_PREVIOUS = "last-run.log", "previous-run.log"
 PRIORITY = {"higher": 0x8000, "high": 0x80}      # Windows' ABOVE_NORMAL and HIGH priority classes
-RUNS, CRASHES = 30, 5                            # runs on the list, and logs kept of runs that ended with an error
+RUNS, CRASHES, KEPT = 30, 5, 6                   # runs on the list, logs kept of runs that ended with an error, and logs kept of any run
+DRIVERS = ("nvlddmkm", "amdkmdag", "amdwddmg", "igfxnd", "Display")      # who writes graphics driver errors to Windows' System log
 
 
 def processes():
@@ -76,6 +78,7 @@ class Game:
         os.makedirs(logs, exist_ok=True)
         log = os.path.join(logs, LOG)
         if os.path.exists(log):
+            keep_run_log(logs, log)
             shutil.move(log, os.path.join(logs, LOG_PREVIOUS))
         with open(log, "wb") as out:
             self.process = subprocess.Popen(command, cwd=os.path.dirname(command[0]), stdin=subprocess.DEVNULL, stdout=out,
@@ -90,10 +93,50 @@ class Game:
         self.on_end(int(time.time() - started), code)
 
 
+def keep_run_log(logs, log):
+    """A copy of the run that is about to be replaced, so an odd ending is not lost (the last KEPT are kept)."""
+    try:
+        name = time.strftime("run-%Y%m%d-%H%M%S.log", time.localtime(os.path.getmtime(log)))
+        shutil.copy2(log, os.path.join(logs, name))
+        for old in sorted(n for n in os.listdir(logs) if n.startswith("run-") and n.endswith(".log"))[:-KEPT]:
+            os.remove(os.path.join(logs, old))
+    except OSError:
+        pass
+
+
+def _driver_events(since):
+    """Windows' own list of graphics driver errors from then on, as XML; "" when it does not say."""
+    if os.name != "nt":
+        return ""
+    who = " or ".join(f"@Name='{d}'" for d in DRIVERS)
+    at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(since))
+    tool = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "wevtutil.exe")
+    try:
+        return subprocess.run([tool, "qe", "System", f"/q:*[System[Provider[{who}] and (Level=1 or Level=2 or Level=3) and TimeCreated[@SystemTime>='{at}']]]",
+                               "/c:50", "/rd:true", "/f:xml"], stdin=subprocess.DEVNULL, capture_output=True, timeout=5,
+                              creationflags=NO_WINDOW).stdout.decode("utf-8", "replace")
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def driver_error(since):
+    """The graphics driver errors since then, such as "nvlddmkm 13, 153", or None. The game can close without an error code after one."""
+    found = {}
+    for event in re.findall(r"<Event\b.*?</Event>", _driver_events(since), re.S):
+        who, number = re.search(r"<Provider Name=['\"]([^'\"]+)", event), re.search(r"<EventID[^>]*>(\d+)<", event)
+        if who and number:
+            found.setdefault(who[1], set()).add(int(number[1]))
+    return "; ".join(f"{who} {', '.join(map(str, sorted(ids)))}" for who, ids in sorted(found.items())) or None
+
+
 def remember(root, seconds, code, engine=None):
-    """The last runs and the play time in all, for the Play tab. A run that ended with an error keeps its log."""
+    """The last runs and the play time in all, for the Play tab. A run that ended with an error keeps its log, and so does one in which
+    the graphics driver had an error."""
     prefs, run = config.load(root), {"seconds": seconds, "code": code, "ended": int(time.time()), "engine": engine}
-    if code:
+    driver = driver_error(time.time() - seconds - 1)
+    if driver:
+        run["driver"] = driver
+    if code or driver:
         logs, name = os.path.join(root, "logs"), time.strftime("crash-%Y%m%d-%H%M%S.log")
         try:
             shutil.copy2(os.path.join(logs, LOG), os.path.join(logs, name))

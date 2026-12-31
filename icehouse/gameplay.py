@@ -1,5 +1,6 @@
 """A mod's gameplay values: patches of the running game in its own user\\patches\\nhl24.xml. The engine takes one patch file, so with the
 switch on (Mods tab) it gets one that holds its own patches and the mod's. Neither file is changed."""
+import hashlib
 import os
 import xml.etree.ElementTree as ET
 
@@ -19,6 +20,17 @@ def of(root):
     now, path = mods.inside(root), os.path.join(root, FILE)
     there = now and now["whole"] and any(p.replace("/", "\\").lower() == FILE.replace("/", "\\") for p in now["files"])
     return path if there and os.path.isfile(path) else None
+
+
+def mark(mod):
+    """The SHA-256 of the mod's patch file, so two players can be compared; "" when the engine can't use the file."""
+    try:
+        with open(mod, "rb") as f:
+            data = f.read()
+        ET.fromstring(data)
+    except (OSError, SyntaxError):
+        return ""
+    return hashlib.sha256(data).hexdigest()
 
 
 def join(own, mod):

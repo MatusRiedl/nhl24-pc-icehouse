@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 import shutil
@@ -78,7 +79,7 @@ def test_an_earlier_set_up_is_taken_over(ready, root, fake_exe):
     config.write_json(os.path.join(folder, "user", "icehouse_online.json"), {"username": "Earlier", "account_id": 7, "server": "1.2.3.4"})
     config.write_json(os.path.join(root, "online", "server.json"), {"server": "10.0.0.5", "p2p_port": 3659})
     assert ready.state()["online"] == {"installed": True, "name": "Earlier", "server": "10.0.0.5", "edited": False, "pro": False, "up": None, "news": None,
-                                       "off": False, "one": False, "now": None}
+                                       "off": False, "mod": None, "one": False, "now": None}
     assert ready.play_online() == {}
     mine = config.read_json(os.path.join(folder, "user", "icehouse_online.json"))
     assert (mine["username"], mine["account_id"], mine["server"]) == ("Earlier", 7, "10.0.0.5")
@@ -237,6 +238,10 @@ def says(root, monkeypatch):
             self.end_headers()
             self.wfile.write(said["body"])
 
+        def do_POST(self):
+            said["told"] = (self.path, json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
+            self.do_GET()
+
         def log_message(self, *args):
             pass
 
@@ -307,7 +312,7 @@ def test_the_settings_for_one_online_game(ready, root, main):
     assert config.read_json(path)["Network"] == {"p2p_port": 5}
 
 
-@pytest.mark.parametrize("what", ["down", "off", "nameless", "edited", "mod", "pro"])
+@pytest.mark.parametrize("what", ["down", "off", "nameless", "edited", "mod"])
 def test_play_starts_offline_without_asking(ready, root, main, monkeypatch, what):
     config.write_json(os.path.join(main, "icehouse_online.json"), {"enabled": True, "username": "", "server": "192.0.2.9"})
     if what == "down":
@@ -318,12 +323,10 @@ def test_play_starts_offline_without_asking(ready, root, main, monkeypatch, what
         config.update(root, online_name=None)
     elif what == "edited":
         config.update(root, roster_edited=True)
-    elif what == "pro":
-        monkeypatch.setattr(ready, "_pro_kept", lambda: {"size": "00"})
     else:
         monkeypatch.setattr(api.mods, "inside", lambda root: {"name": "Center Ice", "version": "1", "whole": True, "files": []})
     assert ready.play() == {}
-    assert ready._signed["on"] is False and bool(ready._signed["why"]) == (what in ("down", "edited", "mod", "pro"))
+    assert ready._signed["on"] is False and bool(ready._signed["why"]) == (what in ("down", "edited", "mod"))
     assert config.read_json(os.path.join(main, "icehouse_online.json"))["enabled"] is False
     wait(lambda: ready.state()["last_run"])
     assert ran(main)[3].endswith(os.path.join("patches", "nhl24.xml"))
@@ -343,6 +346,83 @@ def test_play_follows_the_switch_of_the_server(ready, root, main, monkeypatch):
     monkeypatch.setattr(online, "reach", lambda root: False)
     ready.online_look()
     assert ready.state()["online"]["news"] is None                              # an old message does not stay
+
+
+MOD = {"name": "Center Ice mod", "version": "2026.12.22"}
+SHOTS = ('<Patch><Metadata Name="Shots" isEnabled="true" AppVer="01.60"><PatchList><Line Type="byte" Address="0x20" Value="01"/>'
+         '</PatchList></Metadata></Patch>')
+
+
+@pytest.fixture
+def modded(root, main, monkeypatch, tmp_path):
+    """The Center Ice mod is in the game, with gameplay values, and the server allows it."""
+    values = tmp_path / "mod.xml"
+    values.write_text(SHOTS)
+    monkeypatch.setattr(api.mods, "inside", lambda root: {**MOD, "whole": True, "files": []})
+    monkeypatch.setattr(api.gameplay, "of", lambda root: str(values))
+    monkeypatch.setattr(online, "news", lambda root: {"open": True, "text": "", "mods": [MOD]})
+    told = []
+    monkeypatch.setattr(online, "tell", lambda root, mod: told.append(mod))
+    return told
+
+
+def test_play_signs_in_with_a_mod_that_the_server_allows(ready, root, main, modded):
+    assert ready.play() == {} and ready._signed == {"on": True, "why": None}
+    assert modded == [{**MOD, "gameplay": hashlib.sha256(SHOTS.encode()).hexdigest()}]
+    assert ready.state()["online"]["mod"] is None
+    wait(lambda: ready.state()["last_run"] and not ready.state()["running"])
+    patch = ran(main)[3]
+    assert patch == os.path.join(main, "nhl24-with-mod.xml") and "Shots" in open(patch).read()
+    assert open(os.path.join(main, "nhl24-online.xml")).read() == PATCH
+    assert ready.set_pref("gameplay", False) == {} and ready.play() == {}                            # without the gameplay values
+    assert modded[1] == {**MOD, "gameplay": ""}
+    wait(lambda: not ready.state()["running"])
+    assert ran(main)[3] == os.path.join(main, "nhl24-online.xml")
+
+
+@pytest.mark.parametrize("allowed, why", [(None, "has a mod package in it"), ([], "has a mod package in it"),
+                                          ([{**MOD, "version": "2027.1.5"}], "online play uses Center Ice mod 2027.1.5")])
+def test_a_mod_that_the_server_does_not_allow_stays_offline(ready, root, main, modded, monkeypatch, allowed, why):
+    monkeypatch.setattr(online, "news", lambda root: {"open": True, "text": "", **({} if allowed is None else {"mods": allowed})})
+    config.update(root, online_always=True)
+    assert ready.play() == {} and ready._signed["on"] is False and why in ready._signed["why"]
+    assert [m["version"] for m in modded] == ([] if allowed is None else ["2026.12.22"]) and why in ready.state()["online"]["mod"]
+    assert not online._read(main, "icehouse_online.json").get("enabled")
+
+
+def test_without_a_mod_the_server_hears_that_too(ready, root, main, modded, monkeypatch):
+    monkeypatch.setattr(api.mods, "inside", lambda root: None)
+    assert ready.play() == {} and ready._signed["on"] is True and modded == [None]
+    wait(lambda: not ready.state()["running"])
+    assert ran(main)[3] == os.path.join(main, "nhl24-online.xml")
+    monkeypatch.setattr(online, "tell", lambda root, mod: "try again later")
+    assert ready.play() == {} and ready._signed == {"on": False, "why": "try again later"}
+    wait(lambda: not ready.state()["running"])
+    monkeypatch.setattr(online, "news", lambda root: {"open": True, "text": ""})                     # an older server is not told
+    assert ready.play() == {} and ready._signed["on"] is True
+
+
+def test_play_online_with_a_mod(ready, root, fake_exe, modded, monkeypatch):
+    folder = put_engine(root, fake_exe)
+    assert ready.play_online() == {} and modded[0]["gameplay"]
+    wait(lambda: ready.state()["last_run"] and not ready.state()["running"])
+    assert ran(os.path.join(folder, "user"))[3].endswith("nhl24-with-mod.xml")
+    monkeypatch.setattr(online, "news", lambda root: None)
+    assert "does not take it" in ready.play_online()["ask"] and len(modded) == 1
+
+
+def test_the_server_is_told_about_the_mod(root, says):
+    config.update(root, online_name="B5nny")
+    says["body"] = b'{"icehouse_game": 1, "ok": true}'
+    assert online.tell(root, {**MOD, "gameplay": ""}) is None
+    assert says["told"] == ("/icehouse/game", {"icehouse_game": 1, "name": "B5nny", "mod": {**MOD, "gameplay": ""}})
+    says["body"] = b'{"icehouse_game": 1, "ok": false, "message": "Not\\n today"}'
+    assert online.tell(root, None) == "Not today" and says["told"][1]["mod"] is None
+    for other in (b"", b"[1]", b'{"server": "x"}', b'{"icehouse_game": 1, "ok": "yes"}'):
+        says["body"] = other
+        assert "did not take" in online.tell(root, None)
+    says["body"] = json.dumps({"icehouse_online": 1, "open": True, "mods": [{**MOD, "x": 1}, 5, {"name": 3}]}).encode()
+    assert NEWS(root)["mods"] == [MOD, {"name": "", "version": ""}]
 
 
 def test_play_online_says_that_it_is_closed(ready, root, fake_exe, monkeypatch):
@@ -436,6 +516,18 @@ def test_a_tester_is_only_offered_a_release_that_goes_on_with_the_server(ready, 
     source.unlink()
     pack(tmp_path / "public", monkeypatch)
     assert ready.check_engine() == {} and ready.state()["own_update"] == "9.0.0"                     # everybody else: as before
+
+
+def test_play_signs_in_with_ps4_pro_mode(ready, root, main, monkeypatch):
+    path = os.path.join(main, "config.json")
+    config.write_engine(path, "pro", True)
+    config.write_engine(path, "memory", 3500)
+    monkeypatch.setattr(ready, "_pro_kept", lambda: {"size": "00"})
+    monkeypatch.setattr(ready, "_pro_on", lambda path: None)
+    assert ready.play() == {} and ready._signed == {"on": True, "why": None}
+    assert config.read_engine(path)["pro"] is True
+    wait(lambda: ready.state()["last_run"] and not config.load(root).get("online_before"))
+    assert config.read_engine(path)["pro"] is True and config.read_engine(path)["memory"] == 3500               # it stays on
 
 
 def test_ps4_pro_mode_is_asked_about(ready, root, fake_exe, monkeypatch):

@@ -99,6 +99,16 @@ const news = () => {
   return `<div class="notice${n.open ? ' good' : ''}"><span>${n.open ? 'Online play is open' : 'Online play is closed for now'}${n.text ? `: ${esc(n.text)}` : ''}</span></div>`;
 };
 
+const CHEL = [['chel_arenas', 'Unlock all arenas in Ones Now', ''], ['chel_players', 'Unlock all players in Ones Now', ''],
+  ['chel_tutorials', 'Skip the World of CHEL tutorials', 'A profile you make with this on can stay marked as done'],
+  ['chel_builds', 'Unlock the special character builds', 'World of CHEL. A build you save stays saved']];
+function chel() {
+  const c = S.chel, list = CHEL.filter(([n]) => n in c.on);
+  if (!list.length) return '';
+  const out = list.filter(([n]) => c.out.includes(n)).map(([, b]) => b);
+  return card('Ones Now and World of CHEL', 'Not tested yet', list.map(([n, b, small]) => set(b, small, tg(`data-pref="${n}"`, c.on[n], b, held() || !c.fits))).join('')
+    + `<p class="pp${out.length ? ' err' : ''}">${!c.fits ? 'The engine you chose can\'t use these.' : out.length ? `Left out of the last start, because the engine or your mod changes the same place: ${out.join(', ')}.` : 'Works from the next time you start NHL 24. They should not affect Versus or Shootout, but nobody has tried that yet.'}</p>`);
+}
 function setup() {
   const j = S.job, p = j ? share(j) : null;
   let body;
@@ -121,7 +131,7 @@ function setup() {
 
 function play() {
   if (!ready()) return setup();
-  const e = S.engine, s = e.settings, r = S.last_run, crash = !S.running && r && r.code !== 0, dis = held();
+  const e = S.engine, s = e.settings, r = S.last_run, crash = !S.running && r && (r.code !== 0 || r.driver), dis = held();
   const items = [['Your game', 'Graphics', !s ? 'Set in the engine itself.' : `${SIZES.some((x) => x[0] === s.size) ? s.size : esc(s.size)}, ${DISPLAY.find((x) => x[0] === s.display)[1].toLowerCase()}, ${s.upscale === 'dlss' ? 'DLSS' : `FSR ${s.fsr ? 'on' : 'off'}`}${s.frames ? `, ${s.frames + 1}x frame generation` : ''}.`, 'data-go="gfx"'],
     ['', 'Restore a save', S.backups.length ? `${S.backups.length} backups. The newest: ${esc(when(S.backups[0]))}.` : 'No backups yet. Play makes one each time.', 'data-act="restore"'],
     ['', 'Engine and updates', S.own_update ? `ICEHOUSE ${esc(S.own_update)} is out.` : S.engine_update ? `nhl24pc v${esc(S.newest)} is out.` : 'The game engine and this launcher.', 'data-go="updates"'],
@@ -131,7 +141,7 @@ function play() {
   const list = S.engines.filter((x) => x.installed || x.id === e.id);
   const notice = S.problem ? `<div class="notice bad"><span>${esc(S.problem)}</span></div>`
     : S.own_update && !S.running && !S.job ? `<div class="notice"><span>ICEHOUSE ${esc(S.own_update)} is out.</span>${act('update_launcher', 'Update', 'btn s push')}</div>`
-    : crash ? `<div class="notice"><span>NHL 24 closed with an error after ${span(r.seconds)}.</span>${S.runs[0]?.log ? act('log', 'View log', 'btn s push', false, S.runs[0].log) : ''}</div>`
+    : crash ? `<div class="notice"><span>${r.driver ? `The graphics driver had an error while NHL 24 ran (${span(r.seconds)}).` : `NHL 24 closed with an error after ${span(r.seconds)}.`}</span>${S.runs[0]?.log ? act('log', 'View log', 'btn s push', false, S.runs[0].log) : ''}</div>`
     : S.custom_roster && !S.running && !S.job ? `<div class="notice"><span>A custom roster in your saves hides roster edits.</span><button class="btn s push" data-custom>What to do</button></div>`
     : S.job ? `<div class="notice"><span>${esc(S.job.text)}${share(S.job) === null ? '' : `, ${share(S.job)}%`}</span>${S.job.fixed ? '' : act('cancel', 'Cancel', 'btn s push')}</div>`
     : look && !S.running ? `<div class="notice"><span>${look}. Nothing is in your game yet.</span><button class="btn s push" data-go="${up ? 'updates' : 'ratings'}">Look</button></div>` : '';
@@ -142,7 +152,7 @@ function play() {
       : `<div class="row"><div class="path" title="${esc(S.game_dir)}">${esc(S.game_dir)}</div>${act('choose_game', 'Change', 'btn', dis)}</div>`}</div>
     <div class="blk" style="margin:0"><div class="lab">Installed</div>${kv('Game', `${esc(S.game.id)} (${esc(S.game.region)})`)}${kv('Base game', esc(S.game.base))}${S.game.update ? kv('Update', esc(S.game.update) + mark(true)) : ''}</div></div></div>
     <div class="strip"><div><div class="lab">Save backups</div><div class="big">${S.backups.length}</div><p class="hint">${S.backups.length ? esc(when(S.backups[0])) + '. ' : ''}${act('backup_now', 'Back up now', 'link', dis)}</p></div>
-    <div><div class="lab">Last run</div><div class="big">${r ? span(r.seconds) : 'None'}</div><p class="hint">${!r ? 'Not played yet' : crash ? '<span class="warn">Closed with an error</span>' : 'No errors'}${r ? `. ${act('runs', 'All runs', 'link')}` : ''}</p></div>
+    <div><div class="lab">Last run</div><div class="big">${r ? span(r.seconds) : 'None'}</div><p class="hint">${!r ? 'Not played yet' : crash ? `<span class="warn">${r.driver ? 'Graphics driver error' : 'Closed with an error'}</span>` : 'No errors'}${r ? `. ${act('runs', 'All runs', 'link')}` : ''}</p></div>
     <div><div class="lab">Played</div><div class="big">${span(S.played)}</div><p class="hint">From this launcher</p></div></div></section>
     <div class="col"><section class="card" style="flex:1"><div class="head"><h2>Settings</h2><button class="btn s push" data-go="gfx">All graphics</button></div><div class="scroll">
     ${s ? set('Display mode', '', seg('display', DISPLAY, s.display, lock())) : ''}${pref('backup', 'Back up saves before Play', 'The newest 10 are kept')}${pref('hide', 'Hide the launcher while I play', 'It comes back when the game closes')}${sw('one_player', 'All controllers are player 1', 'Swap pads without a new profile')}
@@ -211,9 +221,10 @@ const P = {
     const edited = o.edited ? `<p class="pp err">Your game has roster edits. Every player online needs the same roster: ${o.one ? 'the game starts offline until you put' : 'put'} back the game's roster on the Roster tab${o.one ? '' : ' before you play online'}.</p>` : '';
     const how = '<p class="pp"><b>In the game:</b> open Online, then Versus or Shootout, and pick the same options as the other player. The first time, EA\'s user agreement appears once.</p>';
     const state = o.now ? (o.now.on ? 'NHL 24 is running and connects by itself' : `NHL 24 is running offline${o.now.why ? `: ${esc(o.now.why)}` : ''}`) : S.running ? 'NHL 24 is running' : null;
-    const foot = o.one ? `<div class="foot"><span class="hint">${state ?? (!o.name ? 'Save your player name, then press Play NHL 24' : o.off ? 'Online play is turned off' : S.mod?.in ? 'Your game has a mod package in it: it starts offline until you remove it on the Mods tab' : o.pro ? 'PS4 Pro mode is on: the game starts offline until you switch it off on the Graphics tab' : o.edited ? 'The game starts offline because of your roster edits' : o.up === false ? 'The server is not answering: the game would start offline' : onlineClosed() ? 'Online play is closed for now: the game would start offline' : 'Press Play NHL 24, the game signs in by itself')}</span></div>`
+    const foot = o.one ? `<div class="foot"><span class="hint">${state ?? (!o.name ? 'Save your player name, then press Play NHL 24' : o.off ? 'Online play is turned off' : o.mod ? (o.news?.mods?.length ? `The game starts offline: ${esc(o.mod)}. See the Mods tab` : 'Your game has a mod package in it: it starts offline until you remove it on the Mods tab') : o.edited ? 'The game starts offline because of your roster edits' : o.up === false ? 'The server is not answering: the game would start offline' : onlineClosed() ? 'Online play is closed for now: the game would start offline' : S.mod?.in ? `Press Play NHL 24, the game signs in by itself. You meet players who also have ${esc(S.mod.in.name)} ${esc(S.mod.in.version)}${S.mod.gameplay ? (S.gameplay ? ' with its gameplay changes' : ' without its gameplay changes') : ''}` : 'Press Play NHL 24, the game signs in by itself')}</span></div>`
       : `<p class="pp">Online play uses its own engine, with its own settings and saves. Your normal engine and its saves are not changed.</p><div class="foot"><span class="hint">${state ?? (!o.name ? 'Save your player name first' : !o.server ? 'The server is not open yet' : ok ? (o.up === false ? 'The server is not answering' : 'Ready') : 'Set up the game on the Play tab first')}</span><button class="btn main" data-onlineplay${ok && !dis ? '' : ' disabled'}>Play online</button></div>`;
-    return `<div class="page p-multi"><div class="col">${card('Online play', S.running ? 'Close NHL 24 to change these' : '', news() + name + server + (o.one ? set('Always start offline', 'For when you do not want to sign in', tg('data-pref="online_off"', o.off, 'Always start offline', dis)) : '') + edited + how + foot)}${o.news?.crosscrease ? card('CrossCreaseNet', '', set('Friends network', 'Needs a verified Ice House account, and a CrossCrease ID on this PC', '<div class="row"><button class="btn s" data-act="link_crosscrease">Link my CrossCrease ID</button><button class="btn s" data-link="crosscreasenet">About</button></div>')) : ''}${card('Something went wrong?', '', set('Make a report', 'Close the game first. A zip with the logs and settings, without your name, folders or sign-in. Send it to the person who runs the server.', act('make_report', 'Make a report', 'btn s', S.running)))}</div></div>`;
+    const more = chel();
+    return `<div class="page p-multi${more ? ' two' : ''}"><div class="col">${card('Online play', S.running ? 'Close NHL 24 to change these' : '', news() + name + server + (o.one ? set('Always start offline', 'For when you do not want to sign in', tg('data-pref="online_off"', o.off, 'Always start offline', dis)) : '') + edited + how + foot)}${more ? `</div><div class="col">${more}` : ''}${o.news?.crosscrease ? card('CrossCreaseNet', '', set('Friends network', 'Needs a verified Ice House account, and a CrossCrease ID on this PC', '<div class="row"><button class="btn s" data-act="link_crosscrease">Link my CrossCrease ID</button><button class="btn s" data-link="crosscreasenet">About</button></div>')) : ''}${card('Something went wrong?', '', set('Make a report', 'Close the game first. A zip with the logs and settings, without your name, folders or sign-in. Send it to the person who runs the server.', act('make_report', 'Make a report', 'btn s', S.running)))}</div></div>`;
   },
   mods() {
     if (!S.mod) return `<div class="page"><section class="card soon"><h2>Mods</h2><p>${ready() ? 'Mods only go into a game folder that is called game.' : 'Set up NHL 24 on the Play tab first. Then you can put a mod in your game here.'}</p></section></div>`;
@@ -284,7 +295,7 @@ function top() {
     : S.tools.busy ? 'ICEHOUSE is changing the rosters in your game'
     : run ? `<b class="ok">NHL 24 is running${S.online.now?.on ? ' and connects by itself' : ''}.</b> ${S.online.now?.why ? `It started offline: ${esc(S.online.now.why)}.` : 'Close it to change saves, settings or the engine.'}`
     : j ? `${esc(j.text)}${j.total ? `: ${size(j.done)} of ${size(j.total)}` : ''}` : S.problem ? `<span class="err">${esc(S.problem)}</span>` : S.waiting ? 'Waiting for the 1.60 update in your PKG folder'
-    : !ready() ? 'Choose the folder with your PKGs to start' : !S.engine.installed ? '<span class="warn">The engine is not installed</span>' : `<b class="ok">✓ Ready to play</b>${!S.online.one || S.online.off ? '' : S.online.name ? (onlineClosed() ? ' Starts offline: online play is closed for now' : S.online.up === false || S.online.edited || S.online.pro || S.mod?.in ? ' Starts offline: see the Multiplayer tab' : ` Signs in as ${esc(S.online.name)}`) : ' Save a player name on the Multiplayer tab to play online'}`);
+    : !ready() ? 'Choose the folder with your PKGs to start' : !S.engine.installed ? '<span class="warn">The engine is not installed</span>' : `<b class="ok">✓ Ready to play</b>${!S.online.one || S.online.off ? '' : S.online.name ? (onlineClosed() ? ' Starts offline: online play is closed for now' : S.online.up === false || S.online.edited || S.online.mod ? ' Starts offline: see the Multiplayer tab' : ` Signs in as ${esc(S.online.name)}`) : ' Save a player name on the Multiplayer tab to play online'}`);
 }
 function draw(force) {
   if (!S) return;
@@ -337,7 +348,7 @@ function restoreBox() {
 }
 function runsBox() {
   box('Your last runs', `<p>${span(S.played)} played from this launcher.</p><div class="scroll">${S.runs.map((r) => set(esc(new Date(r.ended * 1000).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })),
-    `${span(r.seconds)}${r.engine ? `, ${esc(r.engine)}` : ''}. ${r.code ? '<span class="warn">Closed with an error</span>' : 'No errors'}`, r.log ? act('log', 'View log', 'btn s', false, r.log) : '')).join('')}</div>`, '');
+    `${span(r.seconds)}${r.engine ? `, ${esc(r.engine)}` : ''}. ${r.driver ? `<span class="warn">Graphics driver error (${esc(r.driver)})</span>` : r.code ? '<span class="warn">Closed with an error</span>' : 'No errors'}`, r.log ? act('log', 'View log', 'btn s', false, r.log) : '')).join('')}</div>`, '');
 }
 async function logBox(name) {
   const r = await call('read_log', name); if (r.error) return;

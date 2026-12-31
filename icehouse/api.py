@@ -13,7 +13,7 @@ import webbrowser
 import zipfile
 import zlib
 
-from . import __version__, archive, config, controls, crosscrease, dlss5, download, engines, feed, gameplay, home, install, launch, mods, nvidia, online, pc, pro, report, roster, saves, update, xlsx
+from . import __version__, archive, chel, config, controls, crosscrease, dlss5, download, engines, feed, gameplay, home, install, launch, mods, nvidia, online, pc, pro, report, roster, saves, update, xlsx
 
 RUNNING = "NHL 24 is running. Close it first."
 BUSY = "Something is still being installed."
@@ -91,6 +91,7 @@ class Api:
         self._closed = threading.Event()
         self._signed = None              # {"on", "why"} of the game that runs: does it play online, and if not, why
         self._news = None                # what the server says about online play (online.news)
+        self._chel_out = []              # the switches for Ones Now and World of CHEL that the last start left out
         self._up = None                  # whether the online server answered last time; None: not asked yet
         self._played = None              # the name of the engine that the last Play started
         self._packages = (None, None, [])     # when we looked for mod packages, for which pick, and what was there
@@ -237,7 +238,9 @@ class Api:
             "ask_mods": bool(prefs["ask_mods"]), "gameplay": bool(prefs["gameplay"]), "mod_get": self._getting, "mod_get_problem": self._getting_problem,
             "backup": bool(prefs["backup"]), "hide": bool(prefs["hide"]), "stable": bool(prefs["stable"]),
             "backups": backups, "online": {**online.status(self._root), "edited": self._edited(), "pro": bool(self._pro_kept()), "up": self._up, "news": self._news, "off": bool(prefs["online_off"]),
+                                           "mod": self._mod_refused(mods.inside(self._mod_root())) if have and have["ready"] else None,
                                            "one": online.one_play(self._root, engine), "now": self._signed if mine else None},
+            "chel": {"on": {name: bool(prefs[name]) for name in chel.there(self._root)}, "fits": bool(engines.patch_file(engine)), "out": self._chel_out},
             "mod": self._mod_state(have, engine, prefs), "pro_size": self._pro_size(),
             "tools": self._tools_state(have), "pc": {**self._pc, "free": pc.free_gb(game)}}
 
@@ -538,16 +541,43 @@ class Api:
             return False, None
         if self._edited():
             return False, "your game has roster edits"
-        if mods.inside(self._mod_root()):
-            return False, "your game has a mod package in it"
-        if self._pro_kept():
-            return False, "PS4 Pro mode is on"
         self._ask_server()
-        if config.load(self._root)["online_always"]:
+        mod = self._mod_online()
+        if config.load(self._root)["online_always"] and not mod:
+            self._tell(mod)
             return True, None
         if not self._up:
             return False, "the server does not answer"
-        return (False, _closed(self._news)) if self._news and not self._news["open"] else (True, None)
+        if self._news and not self._news["open"]:
+            return False, _closed(self._news)
+        why = self._tell(mod)
+        return why is None, why
+
+    def _mod_online(self):
+        """The mod in the game, as the server hears of it: {"name", "version", "gameplay"}. None without one."""
+        now = mods.inside(self._mod_root())
+        path = gameplay.of(self._mod_root()) if now and config.load(self._root)["gameplay"] else None
+        return now and {"name": now["name"], "version": now["version"], "gameplay": gameplay.mark(path) if path else ""}
+
+    def _mod_refused(self, mod):
+        """Why this mod can't be used online now; None when it can, or without one."""
+        allowed = (self._news or {}).get("mods")
+        if not mod or any((mod["name"], mod["version"]) == (m["name"], m["version"]) for m in allowed or []):
+            return None
+        if not allowed:
+            return "your game has a mod package in it"
+        return f"your game has {mod['name']} {mod['version']}, and online play uses {' or '.join(m['name'] + ' ' + m['version'] for m in allowed)}"
+
+    def _tell(self, mod):
+        """Tell the server which mod is in the game, also when there is none: then the last answer no longer counts. Returns why the game
+        can't play online with these files, or None. A mod that is not allowed is told too: a game that is started anyway then meets nobody.
+        An older server is not told: without a mod all is as before."""
+        said = online.tell(self._root, mod) if "mods" in (self._news or {}) else None
+        return self._mod_refused(mod) or said
+
+    def _online_patches(self, own, mod):
+        """The online patches and the mod's gameplay values in one file, when the server was told about them."""
+        return gameplay.join(own, gameplay.of(self._mod_root())) if own and mod and mod["gameplay"] else own
 
     def _ask_server(self):
         self._up = online.reach(self._root)
@@ -894,9 +924,14 @@ class Api:
             if online_play and self._edited():
                 ask.append("Your game has roster edits. Online play is only tested with the game's own roster, and both players need the same one. "
                            "Put back the game's roster on the Roster tab first.")
-            if online_play and mods.inside(self._mod_root()):
-                ask.append("Your game has a mod package in it. Online play is only tested without one, and both players need the same game files. "
+            mod, refused = self._mod_online() if online_play else None, None
+            if online_play:
+                refused = self._tell(mod)
+            if mod and refused:
+                ask.append("Your game has a mod package in it, and the server does not take it now. Both players need the same game files. "
                            "You can remove it on the Mods tab.")
+            elif refused:
+                ask.append(f"The server says: {refused}.")
             if online_play and self._pro_kept():
                 ask.append("PS4 Pro mode is on in your game. Online play is only tested without it. You can switch it off on the Graphics tab.")
             if ask and not yes:
@@ -911,9 +946,12 @@ class Api:
             if can and config.read_engine(settings)["dlss5"]:         # the folder may have moved since it was turned on
                 config.write_engine(settings, "dlss5_file", dlss5.file(self._root, prefs["dlss5_own"]) or "")
             patch, on, why = None, online_play, None
+            if online_play and mod and not refused:
+                patch = self._online_patches(engines.patch_file(engine), mod)
             if not online_play:
                 on, why = self._signs_in(engine)
-                patch = online.session(self._root, engine) if on else online.offline(self._root, engine) or self._mod_patches(engine, prefs)
+                patch = self._online_patches(online.session(self._root, engine), self._mod_online()) if on else online.offline(self._root, engine) or self._mod_patches(engine, prefs)
+            patch, self._chel_out = chel.add(self._root, prefs, patch or engines.patch_file(engine))
             self._played, self._signed = engine["name"], {"on": on, "why": why}
             self._game.start(engines.command(engine, self._eboot(), patch), engines.environment(engine, config.load(self._root)),
                              self._priority(config.load(self._root)))
@@ -1218,6 +1256,7 @@ class Api:
         state, engine = self.state(), engines.chosen(self._root)
         facts = {k: state[k] for k in ("version", "game", "pc", "last_run", "problem", "stable", "main_version")}
         facts["engine"] = {k: state["engine"][k] for k in ("kind", "version", "settings", "shared", "installed")}
+        facts["Ones Now and World of CHEL"] = state["chel"]
         facts["roster tools"] = {**state["tools"], "build": roster.known_build()}
         logs, user = os.path.join(self._root, "logs"), engines.user_dir(engine)
         files = {name: os.path.join(logs, name) for name in (launch.LOG, launch.LOG_PREVIOUS, "roster-tools.log")}

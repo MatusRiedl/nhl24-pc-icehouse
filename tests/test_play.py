@@ -211,3 +211,29 @@ def test_frame_rate_limit(ready, root):
     for bad in (30, "120", True, None):
         assert ready.set_engine("cap", bad)["error"]
     assert ready.state()["engine"]["settings"]["cap"] == 120
+
+
+def test_the_last_runs_keep_their_logs(tmp_path):
+    log = tmp_path / launch.LOG
+    for i in range(launch.KEPT + 2):
+        log.write_text(str(i))
+        os.utime(log, (1_700_000_000 + i * 60,) * 2)
+        launch.keep_run_log(str(tmp_path), str(log))
+    kept = sorted(p for p in tmp_path.iterdir() if p.name.startswith("run-"))
+    assert [p.read_text() for p in kept] == [str(i) for i in range(2, launch.KEPT + 2)]
+    launch.keep_run_log(str(tmp_path), str(tmp_path / "gone.log"))      # nothing to copy is no reason to stop the game
+
+
+def test_a_graphics_driver_error_is_noticed(ready, root, monkeypatch):
+    event = "<Event><System><Provider Name='nvlddmkm'/><EventID Qualifiers='0'>{}</EventID></System></Event>"
+    asked = []
+    monkeypatch.setattr(launch, "_driver_events", lambda since: asked.append(since) or "\n".join(event.format(n) for n in (153, 13, 13)))
+    how(engines.main_exe(root), 0, 0)
+    began = time.time()
+    assert ready.play() == {}
+    wait(lambda: ready.state()["last_run"])
+    last = ready.state()["last_run"]
+    assert last["code"] == 0 and last["driver"] == "nvlddmkm 13, 153" and last["log"].startswith("crash-")       # it closed without a code
+    assert began - 3 < asked[0] <= time.time()                                                # only errors of this run count
+    monkeypatch.setattr(launch, "_driver_events", lambda since: "Access is denied.")
+    assert launch.driver_error(0) is None
