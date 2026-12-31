@@ -10,6 +10,7 @@ What changed in each version, for players.
 - The person who runs the server can close online play for a while and leave a message. The launcher shows it on the Play and Multiplayer tabs, and the game starts offline until it is open again.
 - Online play with a mod, such as the Center Ice mod, when the person who runs the server allows it. You only meet players with the same version of it and the same gameplay setting. Otherwise the game starts offline, as before, and the launcher says why.
 - PS4 Pro mode can stay on when Play NHL 24 signs in to play online.
+- CrossCreaseNet: link your CrossCrease ID to your Ice House account on the Multiplayer tab. It is only there when the server offers it.
 - Launchers for the online test get the Update button too. The test server's address stays on the player's PC and is never in a release.
 - Make a report is on the Multiplayer tab too, with the first steps in the game.
 - The engine from the first online test launcher is updated by itself.
