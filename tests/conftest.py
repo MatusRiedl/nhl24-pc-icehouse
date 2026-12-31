@@ -10,7 +10,7 @@ import zipfile
 
 import pytest
 
-from icehouse import api, engines, install, mods
+from icehouse import api, engines, install, launch, mods
 
 CSC = r"C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -18,9 +18,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 @pytest.fixture(autouse=True)
 def sealed():
-    """No test sees the mod packages on this PC's drives, or those online."""
+    """No test sees the mod packages on this PC's drives, those online, or the graphics driver errors of this PC."""
     with pytest.MonkeyPatch.context() as m:
         m.setattr(mods, "drives", lambda: [])
+        m.setattr(launch, "_driver_events", lambda since: "")
         m.setenv("ICEHOUSE_MOD_LIST", "http://127.0.0.1:9/")
         yield
 
