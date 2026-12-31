@@ -99,6 +99,16 @@ const news = () => {
   return `<div class="notice${n.open ? ' good' : ''}"><span>${n.open ? 'Online play is open' : 'Online play is closed for now'}${n.text ? `: ${esc(n.text)}` : ''}</span></div>`;
 };
 
+const CHEL = [['chel_arenas', 'Unlock all arenas in Ones Now', ''], ['chel_players', 'Unlock all players in Ones Now', ''],
+  ['chel_tutorials', 'Skip the World of CHEL tutorials', 'A profile you make with this on can stay marked as done'],
+  ['chel_builds', 'Unlock the special character builds', 'World of CHEL. A build you save stays saved']];
+function chel() {
+  const c = S.chel, list = CHEL.filter(([n]) => n in c.on);
+  if (!list.length) return '';
+  const out = list.filter(([n]) => c.out.includes(n)).map(([, b]) => b);
+  return card('Ones Now and World of CHEL', 'Not tested yet', list.map(([n, b, small]) => set(b, small, tg(`data-pref="${n}"`, c.on[n], b, held() || !c.fits))).join('')
+    + `<p class="pp${out.length ? ' err' : ''}">${!c.fits ? 'The engine you chose can\'t use these.' : out.length ? `Left out of the last start, because the engine or your mod changes the same place: ${out.join(', ')}.` : 'Works from the next time you start NHL 24. They should not affect Versus or Shootout, but nobody has tried that yet.'}</p>`);
+}
 function setup() {
   const j = S.job, p = j ? share(j) : null;
   let body;
@@ -213,7 +223,8 @@ const P = {
     const state = o.now ? (o.now.on ? 'NHL 24 is running and connects by itself' : `NHL 24 is running offline${o.now.why ? `: ${esc(o.now.why)}` : ''}`) : S.running ? 'NHL 24 is running' : null;
     const foot = o.one ? `<div class="foot"><span class="hint">${state ?? (!o.name ? 'Save your player name, then press Play NHL 24' : o.off ? 'Online play is turned off' : o.mod ? (o.news?.mods?.length ? `The game starts offline: ${esc(o.mod)}. See the Mods tab` : 'Your game has a mod package in it: it starts offline until you remove it on the Mods tab') : o.edited ? 'The game starts offline because of your roster edits' : o.up === false ? 'The server is not answering: the game would start offline' : onlineClosed() ? 'Online play is closed for now: the game would start offline' : S.mod?.in ? `Press Play NHL 24, the game signs in by itself. You meet players who also have ${esc(S.mod.in.name)} ${esc(S.mod.in.version)}${S.mod.gameplay ? (S.gameplay ? ' with its gameplay changes' : ' without its gameplay changes') : ''}` : 'Press Play NHL 24, the game signs in by itself')}</span></div>`
       : `<p class="pp">Online play uses its own engine, with its own settings and saves. Your normal engine and its saves are not changed.</p><div class="foot"><span class="hint">${state ?? (!o.name ? 'Save your player name first' : !o.server ? 'The server is not open yet' : ok ? (o.up === false ? 'The server is not answering' : 'Ready') : 'Set up the game on the Play tab first')}</span><button class="btn main" data-onlineplay${ok && !dis ? '' : ' disabled'}>Play online</button></div>`;
-    return `<div class="page p-multi"><div class="col">${card('Online play', S.running ? 'Close NHL 24 to change these' : '', news() + name + server + (o.one ? set('Always start offline', 'For when you do not want to sign in', tg('data-pref="online_off"', o.off, 'Always start offline', dis)) : '') + edited + how + foot)}${o.news?.crosscrease ? card('CrossCreaseNet', '', set('Friends network', 'Needs a verified Ice House account, and a CrossCrease ID on this PC', '<div class="row"><button class="btn s" data-act="link_crosscrease">Link my CrossCrease ID</button><button class="btn s" data-link="crosscreasenet">About</button></div>')) : ''}${card('Something went wrong?', '', set('Make a report', 'Close the game first. A zip with the logs and settings, without your name, folders or sign-in. Send it to the person who runs the server.', act('make_report', 'Make a report', 'btn s', S.running)))}</div></div>`;
+    const more = chel();
+    return `<div class="page p-multi${more ? ' two' : ''}"><div class="col">${card('Online play', S.running ? 'Close NHL 24 to change these' : '', news() + name + server + (o.one ? set('Always start offline', 'For when you do not want to sign in', tg('data-pref="online_off"', o.off, 'Always start offline', dis)) : '') + edited + how + foot)}${more ? `</div><div class="col">${more}` : ''}${o.news?.crosscrease ? card('CrossCreaseNet', '', set('Friends network', 'Needs a verified Ice House account, and a CrossCrease ID on this PC', '<div class="row"><button class="btn s" data-act="link_crosscrease">Link my CrossCrease ID</button><button class="btn s" data-link="crosscreasenet">About</button></div>')) : ''}${card('Something went wrong?', '', set('Make a report', 'Close the game first. A zip with the logs and settings, without your name, folders or sign-in. Send it to the person who runs the server.', act('make_report', 'Make a report', 'btn s', S.running)))}</div></div>`;
   },
   mods() {
     if (!S.mod) return `<div class="page"><section class="card soon"><h2>Mods</h2><p>${ready() ? 'Mods only go into a game folder that is called game.' : 'Set up NHL 24 on the Play tab first. Then you can put a mod in your game here.'}</p></section></div>`;

@@ -12,6 +12,7 @@ The project folder holds everything: source, tests, ICEHOUSE's launcher folder, 
 | .NET 8 SDK and `IceHouseLauncher-*` | installed, project folder | only when something in `helper\` changes |
 | `build\icehouse-online.zip` | made by `packaging\zip_online.py` | for the Multiplayer tab |
 | `build\mods-server.txt` | one line: the address of the folder with the mod packages | for downloads on the Mods tab. Without it the tab only takes files |
+| `build\chel-patches.xml` | the patches behind the switches for Ones Now and World of CHEL | without it those switches are not there. Never in git |
 | Visual Studio 2022 Build Tools (C++ Clang), CMake, Ninja | installed | only when the engine changes |
 
 ## Steps

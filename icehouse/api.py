@@ -13,7 +13,7 @@ import webbrowser
 import zipfile
 import zlib
 
-from . import __version__, archive, config, controls, crosscrease, dlss5, download, engines, feed, gameplay, home, install, launch, mods, nvidia, online, pc, pro, report, roster, saves, update, xlsx
+from . import __version__, archive, chel, config, controls, crosscrease, dlss5, download, engines, feed, gameplay, home, install, launch, mods, nvidia, online, pc, pro, report, roster, saves, update, xlsx
 
 RUNNING = "NHL 24 is running. Close it first."
 BUSY = "Something is still being installed."
@@ -91,6 +91,7 @@ class Api:
         self._closed = threading.Event()
         self._signed = None              # {"on", "why"} of the game that runs: does it play online, and if not, why
         self._news = None                # what the server says about online play (online.news)
+        self._chel_out = []              # the switches for Ones Now and World of CHEL that the last start left out
         self._up = None                  # whether the online server answered last time; None: not asked yet
         self._played = None              # the name of the engine that the last Play started
         self._packages = (None, None, [])     # when we looked for mod packages, for which pick, and what was there
@@ -239,6 +240,7 @@ class Api:
             "backups": backups, "online": {**online.status(self._root), "edited": self._edited(), "pro": bool(self._pro_kept()), "up": self._up, "news": self._news, "off": bool(prefs["online_off"]),
                                            "mod": self._mod_refused(mods.inside(self._mod_root())) if have and have["ready"] else None,
                                            "one": online.one_play(self._root, engine), "now": self._signed if mine else None},
+            "chel": {"on": {name: bool(prefs[name]) for name in chel.there(self._root)}, "fits": bool(engines.patch_file(engine)), "out": self._chel_out},
             "mod": self._mod_state(have, engine, prefs), "pro_size": self._pro_size(),
             "tools": self._tools_state(have), "pc": {**self._pc, "free": pc.free_gb(game)}}
 
@@ -949,6 +951,7 @@ class Api:
             if not online_play:
                 on, why = self._signs_in(engine)
                 patch = self._online_patches(online.session(self._root, engine), self._mod_online()) if on else online.offline(self._root, engine) or self._mod_patches(engine, prefs)
+            patch, self._chel_out = chel.add(self._root, prefs, patch or engines.patch_file(engine))
             self._played, self._signed = engine["name"], {"on": on, "why": why}
             self._game.start(engines.command(engine, self._eboot(), patch), engines.environment(engine, config.load(self._root)),
                              self._priority(config.load(self._root)))
@@ -1253,6 +1256,7 @@ class Api:
         state, engine = self.state(), engines.chosen(self._root)
         facts = {k: state[k] for k in ("version", "game", "pc", "last_run", "problem", "stable", "main_version")}
         facts["engine"] = {k: state["engine"][k] for k in ("kind", "version", "settings", "shared", "installed")}
+        facts["Ones Now and World of CHEL"] = state["chel"]
         facts["roster tools"] = {**state["tools"], "build": roster.known_build()}
         logs, user = os.path.join(self._root, "logs"), engines.user_dir(engine)
         files = {name: os.path.join(logs, name) for name in (launch.LOG, launch.LOG_PREVIOUS, "roster-tools.log")}

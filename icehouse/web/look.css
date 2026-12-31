@@ -199,6 +199,7 @@ tr.pk { cursor: pointer; } tr.pk.on td { background: var(--accent); color: var(-
 
 /* Mods: one package, what it changes and its three steps */
 .p-mods { grid-template-columns: minmax(0, 1fr) clamp(320px, 29%, 440px); } .p-mods > .col { overflow-y: auto; scrollbar-width: thin; scrollbar-color: #59617d transparent; } .p-mods > .col > .card { flex: none; padding-bottom: 6px; }
+.p-multi.two { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); } .p-multi > .col { overflow-y: auto; scrollbar-width: thin; scrollbar-color: #59617d transparent; } .p-multi > .col > .card { flex: none; }
 .mod-top { flex: none; display: flex; align-items: flex-end; gap: 18px; padding: 22px 26px 16px; border-bottom: 1px solid var(--line); } .mod-top p { margin: 9px 0 0; font-size: 15px; color: var(--text-2); } .mod-top > b { margin-left: auto; font-size: 16px; white-space: nowrap; }
 .mod-in { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); } .mod-in > div { padding: 16px 26px; overflow-y: auto; scrollbar-width: thin; } .mod-in > div + div { padding-top: 0; border-left: 1px solid var(--line); }
 .mod-in .what { padding: 11px 0; border-top: 1px solid var(--line); } .what b { display: block; font-weight: 600; font-size: 15px; } .what small { font-size: 13.5px; color: var(--text-2); } .mod-in .lab { margin-bottom: 8px; }
