@@ -225,7 +225,7 @@ class Api:
             "engine": {**engine, "settings": config.read_engine(settings) if settings else None,
                        "nvidia": self._nvidia(engine, prefs), "user": user, "shared": engine["installed"] and not engines.beside(engine)},
             "keys": controls.read(engines.keys_file(engine)) if settings and engine["installed"] else None,
-            "engines": engines.listing(self._root), "main_installed": main["installed"], "main_version": main["version"],
+            "engines": engines.listing(self._root), "main_id": engines.MAIN, "main_installed": main["installed"], "main_version": main["version"],
             "newest": newest,
             "engine_update": bool(newest and main["installed"] and update.number(newest) > update.number(main["version"])),
             "own_update": self._own_update(), "copy_from": self._copy_from(engine),
@@ -899,6 +899,7 @@ class Api:
     def play(self, yes=False, online_play=False):
         with self._lock:
             self._free()
+            self._game.settle()                    # the run before is written down first: its log and settings are its own
             have = install.installed(self._game_dir())
             if not have or not have["ready"]:
                 raise ValueError("NHL 24 1.60 is not installed yet.")
@@ -960,8 +961,10 @@ class Api:
 
     def _ended(self, seconds, code):
         try:
-            launch.remember(self._root, seconds, code, self._played)
-            online.back(self._root)
+            try:
+                online.back(self._root)            # first: remember can take seconds, and the next Play changes these settings again
+            finally:
+                launch.remember(self._root, seconds, code, self._played)
         finally:
             if self._window and not self._closed.is_set():
                 self._window.show()

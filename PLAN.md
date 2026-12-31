@@ -2,7 +2,9 @@
 
 One launcher for NHL 24 on PC, by ICEHOUSE, Puck Peak and B5nny: choose the PKG folder, play, edit rosters, later play online. How to make a version: [docs/RELEASING.md](docs/RELEASING.md). What each version brought: [CHANGELOG.md](CHANGELOG.md).
 
-## Where it stands (2026-12-27)
+## Where it stands (2026-12-31)
+v0.1.3 is prepared: one Play button, online play with an allowed mod, switches for Ones Now and World of CHEL.
+
 v0.1.2 is public: the Mods tab with the Center Ice mod (1.38 GB from our own server, checked against `mods/latest.json`) and PS4 Pro mode. A period with the mod ran without a crash. Play online is off, because the exe has no address of the online server.
 
 ## Next steps

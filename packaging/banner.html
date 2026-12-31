@@ -1,0 +1,30 @@
+<!doctype html>
+<!-- The banner of README, CHANGELOG and the release text, like the ones of Faceoff and Overtime. For a new version: change the chips, take a
+new docs/images/play.png (3000x1614), open this page in a 1920x860 window and save it as docs/images/banner.png. -->
+<meta charset="utf-8">
+<style>
+@font-face { font-family: T; font-weight: 400; src: url(../icehouse/web/fonts/titillium-web-400-latin.woff2); }
+@font-face { font-family: T; font-weight: 600; src: url(../icehouse/web/fonts/titillium-web-600-latin.woff2); }
+@font-face { font-family: T; font-weight: 700; src: url(../icehouse/web/fonts/titillium-web-700-latin.woff2); }
+* { box-sizing: border-box; margin: 0; }
+body { position: relative; width: 1920px; height: 860px; overflow: hidden; color: #f4f7ff; font-family: T, sans-serif;
+  background: radial-gradient(900px 700px at 0 0, #35209e 0, transparent 70%), radial-gradient(900px 600px at 100% 100%, #0d7f83 0, transparent 70%), #06070d; }
+.left { position: absolute; left: 88px; top: 66px; }
+.app { display: flex; align-items: center; gap: 22px; } .app img { width: 76px; }
+.word { font: italic 700 50px/1 T; letter-spacing: 1px; } .word b, h1 b { color: #1fe3e0; }
+.app small { display: block; margin-top: 8px; font-size: 19px; font-weight: 600; letter-spacing: 4px; color: #aab4d6; }
+h1 { margin: 44px 0 38px; font-size: 124px; font-weight: 700; line-height: .98; letter-spacing: -2px; } h1 b { display: block; }
+.chips { display: flex; flex-wrap: wrap; gap: 14px; width: 780px; }
+.chips span { padding: 11px 24px; border: 2px solid #1fe3e0; border-radius: 4px; font-size: 29px; font-weight: 700; }
+.chips .new { background: #1fe3e0; color: #06070d; }
+.by { margin-top: 44px; font-size: 24px; color: #aab4d6; } .by b { color: #fff; }
+.shot { position: absolute; left: 850px; top: 150px; width: 1040px; border-radius: 14px; border: 2px solid #2b3350; box-shadow: 0 30px 90px #000c;
+  transform: perspective(2200px) rotateY(-13deg) rotateX(3deg); }
+</style>
+<div class="left">
+  <div class="app"><img src="../docs/images/icon.png" alt=""><div><div class="word">ICE<b>HOUSE</b></div><small>FREE LAUNCHER · 0.1.3</small></div></div>
+  <h1>NHL 24<b>ON YOUR PC</b></h1>
+  <div class="chips"><span class="new">One Play button</span><span class="new">Center Ice mod</span><span>PS4 Pro mode up to 4K</span><span>Roster editor</span></div>
+  <div class="by">Made by <b>ICEHOUSE</b>, <b>Puck Peak</b> and <b>B5nny</b></div>
+</div>
+<img class="shot" src="../docs/images/play.png" alt="">

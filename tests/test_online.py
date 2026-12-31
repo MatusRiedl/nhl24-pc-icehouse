@@ -4,6 +4,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 import zipfile
 
 import pytest
@@ -545,3 +546,20 @@ def test_a_sign_in_stays_with_its_server(root, tmp_path):
     online._sign_in(user, {"name": "Earlier", "server": "192.0.2.8"}, online.SERVER)
     now = config.read_json(path)
     assert (now["session_token"], now["account_id"], now["other"]) == ("", 0, 1) and "refresh_token" not in now
+
+
+def test_play_again_while_the_last_run_is_still_written_down(ready, root, main, monkeypatch):
+    """Windows can take seconds to say whether the graphics driver had an error. The next game keeps its online settings and its log."""
+    slow = [1.5]
+    monkeypatch.setattr(launch, "_driver_events", lambda since: (time.sleep(slow.pop()) or "") if slow else "")
+    assert ready.play() == {} and ready._signed["on"]
+    wait(lambda: not ready._game.mine())
+    with open(os.path.join(os.path.dirname(ready.state()["engine"]["exe"]), "how.txt"), "w") as f:
+        f.write("2500 0")
+    assert ready.play() == {} and ready._signed["on"]
+    path = os.path.join(main, "config.json")
+    at_start = config.read_json(path)
+    time.sleep(1.7)
+    assert ready._game.mine() and config.read_json(path) == at_start
+    assert at_start["Network"]["connected_to_network"] is True and len(ready.state()["runs"]) == 1
+    wait(lambda: len(ready.state()["runs"]) == 2 and not config.load(root).get("online_before"))

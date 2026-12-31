@@ -1,10 +1,12 @@
+[![ICEHOUSE 0.1.3: NHL 24 on your PC](docs/images/banner.png)](https://github.com/MatusRiedl/nhl24-pc-icehouse/releases/latest)
+
 # Changelog
 
 What changed in each version, for players.
 
-## Not released yet
+## 0.1.3
 
-- Multiplayer: one Play button. Save a player name once; after that Play NHL 24 signs in by itself, with your own engine, saves and settings.
+- Multiplayer: Play NHL 24, at the top right, is the only Play button. Play online is gone. Save a player name once; after that Play NHL 24 signs in by itself, with your own engine, saves and settings.
 - When the server is off, or your game has roster edits or a mod package, the game starts offline and the launcher says why.
 - The Multiplayer tab shows whether the server is online, and has a switch to always start offline.
 - The person who runs the server can close online play for a while and leave a message. The launcher shows it on the Play and Multiplayer tabs, and the game starts offline until it is open again.
@@ -15,6 +17,7 @@ What changed in each version, for players.
 - Launchers for the online test get the Update button too. The test server's address stays on the player's PC and is never in a release.
 - Make a report is on the Multiplayer tab too, with the first steps in the game.
 - The engine from the first online test launcher is updated by itself.
+- Pressing Play again right after the game closed keeps the settings of the new game.
 - The logs of the last six runs before the newest one are kept, so a run with a problem can still be looked at later.
 - The Play tab says so when Windows logged a graphics driver error while the game ran, also when the game closed without an error code. The log of that run is kept.
 

@@ -1,4 +1,4 @@
-<img src="docs/images/icon.png" width="150" align="right" alt="NHL 24 Icehouse">
+[![ICEHOUSE 0.1.3: NHL 24 on your PC, with one Play button, the Center Ice mod, PS4 Pro mode and roster tools](docs/images/banner.png)](https://github.com/MatusRiedl/nhl24-pc-icehouse/releases/latest)
 
 # 🏒 ICEHOUSE: NHL 24 on PC
 
@@ -55,7 +55,7 @@ More in [QUICKSTART](QUICKSTART.md).
 **Multiplayer (early test, made by B5nny)**
 - 🌐 Save a player name once. After that **Play NHL 24** signs in by itself, with your own engine, saves and settings
 - 📴 The game starts offline when the server is off, or when your game has roster edits or a mod package the server doesn't allow, and ICEHOUSE says why. A switch always starts it offline
-- 🧱 With an older or another engine there is **Play online** instead. It has its own copy of the engine, with its own saves and settings
+- 🧱 Online play needs nhl24pc, the engine that comes with ICEHOUSE. With another engine the game starts offline
 - 🧩 Online with a mod, such as the Center Ice mod, when the server allows it. You only meet players with the same mod, version and gameplay setting. New, only tried a little
 - 🏒 Switches for Ones Now and World of CHEL: all arenas, all players, no tutorials, special character builds. Off at first and not tested yet. Only in launchers that came with them
 - 🔗 Link your CrossCrease ID for CrossCreaseNet, the friends network. Not usable yet: the button only shows when the server offers it, and CrossCreaseNet doesn't know NHL 24 yet
@@ -69,7 +69,7 @@ More in [QUICKSTART](QUICKSTART.md).
 - **A custom roster made in the game hides roster edits.** ICEHOUSE tells you and can set it aside, after a backup.
 - **DLSS 5 redraws the finished picture**, menus and score too, and is heavy on the graphics card. Its file (263 MB) is downloaded when you first switch it on. It was tried on an RTX 5080 only.
 - **DLSS and frame generation need our build of the engine**, which comes with ICEHOUSE. NVIDIA's files (36 MB) are downloaded from Puck Peak's server when you first switch one on, or you choose your own on the Graphics tab. Frame generation also needs hardware-accelerated GPU scheduling in Windows and turns VSync off.
-- **Multiplayer is an early test.** The server is not open to everyone yet, so online play is off in v0.1.2. An update switches it on. Testers have played whole Versus matches, and some matches still lose the connection.
+- **Multiplayer is an early test.** The server is not open to everyone yet, so online play is off in v0.1.3, except for testers. An update switches it on. Testers have played whole Versus matches, and some matches still lose the connection.
 - **Mod packages can change any file beside the game**, programs too. Only install ones from people you trust.
 - This is an early version, tried on few PCs.
 - ICEHOUSE's build and shadPS4 can be added, but NHL 24 has not been tried with them from this launcher.

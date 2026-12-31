@@ -214,15 +214,15 @@ const P = {
       ${e.lacks.includes('stable') ? '' : card('If something is wrong', '', pref('stable', 'Stable mode', 'Waits for the graphics card; a little slower, fewer rare crashes') + (e.lacks.includes('diag') ? '' : pref('diag', 'More details in the log', 'For a report. Turn it off again: it slows the game')))}</div></div>`;
   },
   multi() {
-    const o = S.online, dis = held(), ok = ready() && o.installed && o.server && /^[A-Za-z0-9_]{3,16}$/.test(o.name);
+    const o = S.online, dis = held();
     if (!o.installed && !o.one) return `<div class="page"><section class="card soon multi"><i class="tag">Not installed</i><h2>Multiplayer</h2><p>This launcher came without the files for online play.</p><div class="links">${discords()}</div></section></div>`;
     const name = set('Player name', 'You only do this once. 3 to 16 letters, digits or _. Every player needs a different one.', `<div class="row"><input id="oname" type="text" maxlength="16" value="${esc(typed ?? o.name)}" aria-label="Player name"${dis ? ' disabled' : ''}><button class="btn s" data-onlinename${dis ? ' disabled' : ''}>Save</button></div>`);
     const server = set('Server', o.server ? 'Checked while this tab is open' : 'An update of this launcher adds it', `<b class="${o.up === false ? 'warn' : ''}">${!o.server ? 'Not open yet' : o.up ? (o.news?.open === false ? 'Closed for now' : 'Online') : o.up === false ? 'Not answering' : 'Checking...'}</b>`);
-    const edited = o.edited ? `<p class="pp err">Your game has roster edits. Every player online needs the same roster: ${o.one ? 'the game starts offline until you put' : 'put'} back the game's roster on the Roster tab${o.one ? '' : ' before you play online'}.</p>` : '';
+    const edited = o.edited ? `<p class="pp err">Your game has roster edits. Every player online needs the same roster: the game starts offline until you put back the game's roster on the Roster tab.</p>` : '';
     const how = '<p class="pp"><b>In the game:</b> open Online, then Versus or Shootout, and pick the same options as the other player. The first time, EA\'s user agreement appears once.</p>';
     const state = o.now ? (o.now.on ? 'NHL 24 is running and connects by itself' : `NHL 24 is running offline${o.now.why ? `: ${esc(o.now.why)}` : ''}`) : S.running ? 'NHL 24 is running' : null;
     const foot = o.one ? `<div class="foot"><span class="hint">${state ?? (!o.name ? 'Save your player name, then press Play NHL 24' : o.off ? 'Online play is turned off' : o.mod ? (o.news?.mods?.length ? `The game starts offline: ${esc(o.mod)}. See the Mods tab` : 'Your game has a mod package in it: it starts offline until you remove it on the Mods tab') : o.edited ? 'The game starts offline because of your roster edits' : o.up === false ? 'The server is not answering: the game would start offline' : onlineClosed() ? 'Online play is closed for now: the game would start offline' : S.mod?.in ? `Press Play NHL 24, the game signs in by itself. You meet players who also have ${esc(S.mod.in.name)} ${esc(S.mod.in.version)}${S.mod.gameplay ? (S.gameplay ? ' with its gameplay changes' : ' without its gameplay changes') : ''}` : 'Press Play NHL 24, the game signs in by itself')}</span></div>`
-      : `<p class="pp">Online play uses its own engine, with its own settings and saves. Your normal engine and its saves are not changed.</p><div class="foot"><span class="hint">${state ?? (!o.name ? 'Save your player name first' : !o.server ? 'The server is not open yet' : ok ? (o.up === false ? 'The server is not answering' : 'Ready') : 'Set up the game on the Play tab first')}</span><button class="btn main" data-onlineplay${ok && !dis ? '' : ' disabled'}>Play online</button></div>`;
+      : `<div class="foot"><span class="hint">${state ?? (!o.server ? 'The server is not open yet. An update of ICEHOUSE switches online play on' : S.engine.id !== S.main_id ? 'The game starts offline with this engine. Choose nhl24pc on the Play tab to play online' : 'The game starts offline: online play needs the newest nhl24pc. See the About tab')}</span></div>`;
     const more = chel();
     return `<div class="page p-multi${more ? ' two' : ''}"><div class="col">${card('Online play', S.running ? 'Close NHL 24 to change these' : '', news() + name + server + (o.one ? set('Always start offline', 'For when you do not want to sign in', tg('data-pref="online_off"', o.off, 'Always start offline', dis)) : '') + edited + how + foot)}${more ? `</div><div class="col">${more}` : ''}${o.news?.crosscrease ? card('CrossCreaseNet', '', set('Friends network', 'Needs a verified Ice House account, and a CrossCrease ID on this PC', '<div class="row"><button class="btn s" data-act="link_crosscrease">Link my CrossCrease ID</button><button class="btn s" data-link="crosscreasenet">About</button></div>')) : ''}${card('Something went wrong?', '', set('Make a report', 'Close the game first. A zip with the logs and settings, without your name, folders or sign-in. Send it to the person who runs the server.', act('make_report', 'Make a report', 'btn s', S.running)))}</div></div>`;
   },
@@ -361,7 +361,7 @@ function customBox() {
   told = true;
   box('You have a custom roster', '<p>It was made in the game (Rosters, or a change in Edit Lines). NHL 24 plays with it, so what you change here does not show in the game.</p><p>ICEHOUSE can take it out of your saves, and the game uses its own roster with your ICEHOUSE edits. A backup is made first: Restore a save brings the custom roster back.</p>', `<button class="btn main" data-aside${held() ? ' disabled' : ''}>Use the ICEHOUSE roster</button>`);
 }
-let online = false, typed = null, looked = 0;           // Play online was pressed; a player name that is not saved yet; when the server was asked
+let typed = null, looked = 0;           // a player name that is not saved yet; when the server was asked
 async function saveName() { const r = await call('online_name', $('#oname').value); if (!r.error) { typed = null; say('Your player name is saved'); draw(true); } }
 function look() {                           // is the server there, and open? Twice a minute on its own tab, once on the Play tab
   const every = tab === 'multi' ? 30000 : tab === 'play' && S?.online.one && S.online.name && !S.online.off ? 60000 : 0;
@@ -386,7 +386,7 @@ function offerBox() {                                       // a new mod package
   box(esc(a.title), `<p>${esc(a.text)}</p>`, `<button class="btn main" data-offer="yes">${a.online ? 'Download and install' : S.mod.in ? 'Update now' : 'Install now'}</button><button class="btn" data-offer="later">Not now</button><button class="btn" data-offer="skip">Skip this version</button>`, false);
 }
 async function start(yes) {
-  const r = await call(online ? 'play_online' : 'play', !!yes);
+  const r = await call('play', !!yes);
   if (r.ask) box('Before you play', `<p>${esc(r.ask)}</p>`, '<button class="btn main" data-playyes>Play anyway</button>');
 }
 
@@ -395,8 +395,7 @@ addEventListener('click', async (e) => {
   const t = e.target.closest('button'); if (!t || t.disabled || !S) return;
   const d = t.dataset;
   if (d.link) return call('open_link', d.link);
-  if (t.id === 'play') { t.disabled = true; online = false; return start(); }
-  if ('onlineplay' in d) { t.disabled = true; online = true; return start(); }
+  if (t.id === 'play') { t.disabled = true; return start(); }
   if ('onlinename' in d) return saveName();
   if ('close' in d) return closeBox();
   if ('playyes' in d) { closeBox(); return start(true); }

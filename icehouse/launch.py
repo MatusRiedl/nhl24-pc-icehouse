@@ -57,6 +57,7 @@ class Game:
         self.root, self.on_end = root, on_end
         self.process = None
         self.started = 0.0
+        self._ending = None              # the thread that waits for the game and then writes the run down
         self._seen = (0.0, False)
 
     def mine(self):
@@ -85,7 +86,13 @@ class Game:
                                             stderr=subprocess.STDOUT, env=env,
                                             creationflags=NO_WINDOW | PRIORITY.get(priority, 0))
         self.started = time.time()
-        threading.Thread(target=self._wait, args=(self.process, self.started), daemon=True).start()
+        self._ending = threading.Thread(target=self._wait, args=(self.process, self.started), daemon=True)
+        self._ending.start()
+
+    def settle(self, seconds=10):
+        """Wait until everything after the last run is done (on_end). Nothing to wait for while a game runs."""
+        if self._ending and not self.mine():
+            self._ending.join(seconds)
 
     def _wait(self, process, started):
         code = process.wait()
