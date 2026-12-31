@@ -312,7 +312,7 @@ def test_the_settings_for_one_online_game(ready, root, main):
     assert config.read_json(path)["Network"] == {"p2p_port": 5}
 
 
-@pytest.mark.parametrize("what", ["down", "off", "nameless", "edited", "mod", "pro"])
+@pytest.mark.parametrize("what", ["down", "off", "nameless", "edited", "mod"])
 def test_play_starts_offline_without_asking(ready, root, main, monkeypatch, what):
     config.write_json(os.path.join(main, "icehouse_online.json"), {"enabled": True, "username": "", "server": "192.0.2.9"})
     if what == "down":
@@ -323,12 +323,10 @@ def test_play_starts_offline_without_asking(ready, root, main, monkeypatch, what
         config.update(root, online_name=None)
     elif what == "edited":
         config.update(root, roster_edited=True)
-    elif what == "pro":
-        monkeypatch.setattr(ready, "_pro_kept", lambda: {"size": "00"})
     else:
         monkeypatch.setattr(api.mods, "inside", lambda root: {"name": "Center Ice", "version": "1", "whole": True, "files": []})
     assert ready.play() == {}
-    assert ready._signed["on"] is False and bool(ready._signed["why"]) == (what in ("down", "edited", "mod", "pro"))
+    assert ready._signed["on"] is False and bool(ready._signed["why"]) == (what in ("down", "edited", "mod"))
     assert config.read_json(os.path.join(main, "icehouse_online.json"))["enabled"] is False
     wait(lambda: ready.state()["last_run"])
     assert ran(main)[3].endswith(os.path.join("patches", "nhl24.xml"))
@@ -518,6 +516,18 @@ def test_a_tester_is_only_offered_a_release_that_goes_on_with_the_server(ready, 
     source.unlink()
     pack(tmp_path / "public", monkeypatch)
     assert ready.check_engine() == {} and ready.state()["own_update"] == "9.0.0"                     # everybody else: as before
+
+
+def test_play_signs_in_with_ps4_pro_mode(ready, root, main, monkeypatch):
+    path = os.path.join(main, "config.json")
+    config.write_engine(path, "pro", True)
+    config.write_engine(path, "memory", 3500)
+    monkeypatch.setattr(ready, "_pro_kept", lambda: {"size": "00"})
+    monkeypatch.setattr(ready, "_pro_on", lambda path: None)
+    assert ready.play() == {} and ready._signed == {"on": True, "why": None}
+    assert config.read_engine(path)["pro"] is True
+    wait(lambda: ready.state()["last_run"] and not config.load(root).get("online_before"))
+    assert config.read_engine(path)["pro"] is True and config.read_engine(path)["memory"] == 3500               # it stays on
 
 
 def test_ps4_pro_mode_is_asked_about(ready, root, fake_exe, monkeypatch):

@@ -538,8 +538,6 @@ class Api:
             return False, None
         if self._edited():
             return False, "your game has roster edits"
-        if self._pro_kept():
-            return False, "PS4 Pro mode is on"
         self._ask_server()
         mod = self._mod_online()
         if config.load(self._root)["online_always"] and not mod:
