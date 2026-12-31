@@ -13,7 +13,7 @@ import webbrowser
 import zipfile
 import zlib
 
-from . import __version__, archive, config, controls, dlss5, download, engines, feed, gameplay, home, install, launch, mods, nvidia, online, pc, pro, report, roster, saves, update, xlsx
+from . import __version__, archive, config, controls, crosscrease, dlss5, download, engines, feed, gameplay, home, install, launch, mods, nvidia, online, pc, pro, report, roster, saves, update, xlsx
 
 RUNNING = "NHL 24 is running. Close it first."
 BUSY = "Something is still being installed."
@@ -22,6 +22,7 @@ LINKS = {                            # the only pages the launcher opens, in the
     "blueline": "https://github.com/MatusRiedl/nhl-legacy-pc-online-blueline",
     "overtime": "https://github.com/MatusRiedl/nhl19-pc-online-overtime",
     "faceoff": "https://github.com/MatusRiedl/nhl27-pc-faceoff",
+    "crosscreasenet": "https://github.com/CrossCrease/CrossCreaseNet",
     "puckpeak": "https://gg.puckpeak.com",               # leads to the Puck Peak Discord
     "icehouse": "https://discord.gg/CjRw5SpDd2",
 }
@@ -572,6 +573,17 @@ class Api:
         if now != before:
             config.update(self._root, roster_edited=now or None)
         return now
+
+    @_answer
+    def link_crosscrease(self):
+        """Join the player's CrossCrease ID on this PC to the Ice House account that the game is signed in with."""
+        server, ca = online._server(self._root), os.path.join(self._root, "online", "ca.crt")
+        users = (engines.user_dir(engines.chosen(self._root)), online._user(self._root))
+        signed = [online._read(user, "icehouse_online.json") for user in users]
+        session = next((s for s in signed if s.get("server") == server["server"] and s.get("session_token")), {})
+        code, answer = crosscrease.link(server, session, crosscrease.identity_file(), ca if os.path.isfile(ca) else None)
+        if code != 200:
+            raise ValueError(answer.get("error") or "CrossCreaseNet could not link this account.")
 
     def play_online(self, yes=False):
         return self.play(yes, True)

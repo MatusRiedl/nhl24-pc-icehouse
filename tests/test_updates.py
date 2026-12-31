@@ -90,7 +90,7 @@ def test_links_open_only_our_pages(launcher, monkeypatch):
     about = re.findall(r"\['(\w+)', '[\w.]+(?:/\w+)?', '[\w ]+ ?[\w]*'\]", app.split("const discords")[1].split("\n")[0])
     assert sorted(re.findall(r'data-link="(\w+)"', page + app) + about) == sorted(api.LINKS)
     assert all(launcher.open_link(n) == {} for n in api.LINKS) and opened == list(api.LINKS.values())
-    assert "error" in launcher.open_link("https://example.com") and len(opened) == 5
+    assert "error" in launcher.open_link("https://example.com") and len(opened) == len(api.LINKS)
 
 
 def test_the_launcher_updates_itself(launcher, server, tmp_path, monkeypatch):

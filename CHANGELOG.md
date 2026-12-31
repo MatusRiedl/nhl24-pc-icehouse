@@ -8,6 +8,7 @@ What changed in each version, for players.
 - When the server is off, or your game has roster edits or a mod package, the game starts offline and the launcher says why.
 - The Multiplayer tab shows whether the server is online, and has a switch to always start offline.
 - The person who runs the server can close online play for a while and leave a message. The launcher shows it on the Play and Multiplayer tabs, and the game starts offline until it is open again.
+- CrossCreaseNet: link your CrossCrease ID to your Ice House account on the Multiplayer tab. It is only there when the server offers it.
 - Launchers for the online test get the Update button too. The test server's address stays on the player's PC and is never in a release.
 - Make a report is on the Multiplayer tab too, with the first steps in the game.
 - The engine from the first online test launcher is updated by itself.
