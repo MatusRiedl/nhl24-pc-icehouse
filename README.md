@@ -1,4 +1,4 @@
-[![ICEHOUSE 0.1.3: NHL 24 on your PC, with one Play button, the Center Ice mod, PS4 Pro mode and roster tools](docs/images/banner.png)](https://github.com/MatusRiedl/nhl24-pc-icehouse/releases/latest)
+[![ICEHOUSE 0.1.3: one button to play. One Play button, online with the Center Ice mod (closed test), switches for Ones Now and World of CHEL, PS4 Pro mode online](docs/images/banner.jpg)](https://github.com/MatusRiedl/nhl24-pc-icehouse/releases/latest)
 
 # 🏒 ICEHOUSE: NHL 24 on PC
 

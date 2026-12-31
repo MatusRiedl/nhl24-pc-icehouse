@@ -1,4 +1,4 @@
-[![ICEHOUSE 0.1.3: NHL 24 on your PC](docs/images/banner.png)](https://github.com/MatusRiedl/nhl24-pc-icehouse/releases/latest)
+[![ICEHOUSE 0.1.3: one button to play](docs/images/banner.jpg)](https://github.com/MatusRiedl/nhl24-pc-icehouse/releases/latest)
 
 # Changelog
 
